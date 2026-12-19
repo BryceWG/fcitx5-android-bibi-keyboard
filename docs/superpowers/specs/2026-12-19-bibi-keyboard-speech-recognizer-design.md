@@ -130,6 +130,9 @@ val voiceInputEngine = enumList(
 
 字符串（`values/strings.xml` 英文，`values-zh-rCN`、`values-zh-rTW` 同步）：
 
+- 现有 `space_behavior_voice_input` 文案从「Voice input (AIDL)」改为
+  「Voice input」/「语音输入」/「語音輸入」（`values-ja` 同步去掉「（AIDL）」），
+  因为该长按行为现在会按引擎设置路由，不再固定是 AIDL。
 - `voice_input_engine`: "Voice input engine" / "语音输入引擎" / "語音輸入引擎"
 - `voice_input_engine_external`: "BiBi Keyboard / Yanxi (external AIDL)" /
   "BiBi Keyboard / 言犀（外部 AIDL）" / "BiBi Keyboard / 言犀（外部 AIDL）"
@@ -269,8 +272,9 @@ object VoiceInputClient {
 
 - `endSession(clearPartial = true)` 必须显式清理 partial：优先用
   `partialConnection`（partial 实际写入的连接），否则用本次 start 时捕获的连接；
-  主线程执行 `setComposingText("", 1)`，再 `finishComposingText()`；最后可选调用
-  `service.finishComposing()`。
+  主线程执行 `setComposingText("", 1)`，再 `finishComposingText()`。不清 Fcitx
+  自己的 composing 状态（不调用 `service.finishComposing()`），避免误动 Fcitx
+  原本的预编辑内容。
 - 不能只依赖 `service.finishComposing()`：系统 partial 直接写入
   `InputConnection`，Fcitx 内部 `composing` 状态为空时该方法会 early-return
   （`FcitxInputMethodService.kt:996-1002`），不会清掉屏幕上的 partial。
