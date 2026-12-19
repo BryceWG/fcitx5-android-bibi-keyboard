@@ -3,22 +3,38 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `27e118d` (code + verification updates; docs commit follows)
+Head: `d759b0a` (BiBi RecognitionService targeting + fallback optimization; docs commit follows)
 
 ## What was built
 
 - Added `VoiceInputEngine` preference (`voice_input_engine`) with default
-  `ExternalAsrkb`; the setting is shown under `虚拟键盘` (Virtual keyboard) when
-  `空格键长按行为` is `语音输入`.
+  `SystemSpeechRecognizer`; the setting is shown under `虚拟键盘` (Virtual keyboard)
+  when `空格键长按行为` is `语音输入`.
 - Added `VoiceInputClient` facade; `BaseKeyboard`, `CommonKeyActionListener`, and
   `FcitxInputMethodService` now route through it instead of directly calling
   `AsrkbSpeechClient`.
 - Added `SystemSpeechRecognizerClient` using `android.speech.SpeechRecognizer`.
+  It explicitly targets BiBi Keyboard / 言犀's standard
+  `com.brycewg.asrkb.api.AsrRecognitionService` (Pro → OSS) via
+  `SpeechRecognizer.createSpeechRecognizer(service, component)` when the external
+  app exposes it; otherwise it uses the system-default recognizer.
+- Added `BibiRecognitionServiceResolver` (Pro → OSS component selection, 5 JVM
+  tests) and `VoiceInputRouting` (selected-engine → fallback matrix, 8 JVM tests).
+- `VoiceInputClient` now preflights availability: selected engine unavailable →
+  delegate once to the other engine; both unavailable → one "no voice input engine"
+  toast; missing `RECORD_AUDIO` → permission prompt without fallback. A short toast
+  tells the user when delegation happens.
+- Fallback to external AIDL is tracked so `onReturnKey`, `onEditorAction`,
+  `onInputViewHidden`, and `onFinishInput` cancel it via the new
+  `AsrkbSpeechClient.cancelHoldSession()`; external AIDL selected directly keeps its
+  old behavior. `AsrkbSpeechClient.onServiceConnected` now ignores late binds after
+  the session was cancelled/stopped.
 - Added `SpeechSessionGate` (session token) and `SystemSpeechRecognizerSupport`
   (RMS-to-amplitude and error-code mapping) with JVM tests.
 - Added `android.speech.RecognitionService` to AndroidManifest `<queries>`.
 - Added `onInputViewHidden` hook in `FcitxInputMethodService.onWindowHidden()` and
-  `onFinishInputView()`; only the system client reacts, external behavior unchanged.
+  `onFinishInputView()`; the system client reacts, and a fallback-owned external
+  session is cancelled; a directly selected external session keeps its old behavior.
 - Partial text is written as composing text and explicitly cleared with
   `setComposingText("", 1)` + `finishComposingText()` on error/timeout/empty
   result/editor action/field switch/keyboard hide.
@@ -47,14 +63,16 @@ $env:ANDROID_HOME='D:\Android\Sdk'
 .\gradlew.bat testDebugUnitTest --no-daemon --console=plain
 ```
 
-Result: 34 tests, 33 passed, 1 failed:
+Result: 47 tests, 46 passed, 1 failed:
 
 - `AsrkbClipboardSyncStateTest`: 7/7
 - `AsrkbExternalInputSessionTest`: 10/10
 - `AsrkbRecordingAudioFocusControllerTest`: 6/6
+- `BibiRecognitionServiceResolverTest`: 5/5
 - `SpeechSessionGateTest`: 4/4
 - `SystemSpeechRecognizerSupportTest`: 2/2
 - `StringEscapeTest`: 2/2
+- `VoiceInputRoutingTest`: 8/8
 - `ThemeSerializationTest`: 2/3 — `version2` fails (`Migration shouldn't happen expected:<false> but was:<true>`).
 
 **Pre-existing failure:** `ThemeSerializationTest.version2` fails identically on
@@ -71,10 +89,12 @@ Focused run excluding the pre-existing test:
   --tests "*SpeechSessionGateTest*" \
   --tests "*Asrkb*Test*" \
   --tests "*StringEscapeTest*" \
+  --tests "*VoiceInputRoutingTest*" \
+  --tests "*BibiRecognitionServiceResolverTest*" \
   --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (31 tests).
+Result: `BUILD SUCCESSFUL` (44 tests).
 
 ## Build
 
@@ -116,7 +136,8 @@ $env:SIGN_KEY_ALIAS='syncclipboard-test'
 .\gradlew.bat :app:assembleRelease --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (2m 12s, `lintVitalRelease` passed; rebuilt after engine-reset fix).
+Result: `BUILD SUCCESSFUL` (2m 36s, `lintVitalRelease` passed; rebuilt after BiBi
+RecognitionService targeting + fallback optimization).
 
 Note: root `assembleRelease` fails at `:lib:plugin-base:verifyReleaseResources`
 (missing generated `xml/plugin` and `raw/aboutlibraries`; aboutlibraries GitHub
@@ -127,18 +148,18 @@ build-graph/environment issue, not a change from this feature.
 ## Artifact
 
 - Source APK:
-  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-12-g27e118d-arm64-v8a-release.apk`
+  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-14-gd759b0a-arm64-v8a-release.apk`
 - Dist copy:
   `D:\Project\dist\Fcitx5-BibiKeyboard-0.1.3-2-test-arm64-v8a.apk`
-- Size: 45,996,475 bytes
-- SHA-256: `DEAF632D5C6FA50EBEB5F93B392C5611A603CB6F339044FE253F4360171A5E71`
-- Version: `0.1.3-2-12-g27e118d` (versionCode 112), commit `27e118d287c3434e1cdd68bacf08768ed6ffca02`
+- Size: 46,001,223 bytes
+- SHA-256: `63B0D99C4E2EB529AC15A9553B15B5B0DBAD04362A099B2E6E0005DABAF1C383`
+- Version: `0.1.3-2-14-gd759b0a` (versionCode 112), commit `d759b0ad1ce0ae6d3c57fc8d449f3a376c8441dd`
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
   (same as plugin test build).
 - `aapt2 dump badging`:
-  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-12-g27e118d'`
+  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-14-gd759b0a'`
   - `minSdkVersion 23`, `targetSdkVersion 36`
   - `RECORD_AUDIO`, `VIBRATE`, `POST_NOTIFICATIONS`, external asrkb permissions, `PLUGIN` permission
   - `native-code: 'arm64-v8a'`
@@ -146,6 +167,38 @@ build-graph/environment issue, not a change from this feature.
   `<queries><intent><action android:name="android.speech.RecognitionService"/></intent>`
   and the `org.fcitx.fcitx5.android.permission.IPC` / `permission.PLUGIN`
   declarations.
+
+## BiBi RecognitionService targeting (investigation evidence)
+
+- Upstream external app `BryceWG/BiBi-Keyboard` implements the standard Android
+  `RecognitionService`:
+  `app/src/main/java/com/brycewg/asrkb/api/AsrRecognitionService.kt`
+  (`class AsrRecognitionService : RecognitionService()`), exported in
+  `app/src/main/AndroidManifest.xml` with
+  `<action android:name="android.speech.RecognitionService"/>` and
+  `android:name=".api.AsrRecognitionService"`. Its CHANGELOG records this under
+  v3.9.1 (2025-12-11); current upstream version is 4.7.1.
+- The fork itself exposes no SpeechRecognizer integration point; it previously
+  only consumed the external app's custom `IExternalSpeechService` AIDL. The
+  standard `RecognitionService` is exposed by the BiBi app, not by the Fcitx fork.
+- `SpeechRecognizer.createSpeechRecognizer(context, ComponentName)` has existed
+  since API 8; our minSdk is 23. With an explicit component, BiBi does not need to
+  be the system-default recognizer. The existing `<queries>` action and package
+  entries are sufficient.
+- `AsrRecognitionService` reads `EXTRA_PARTIAL_RESULTS`; engine/provider/language
+  follow BiBi's own settings. It checks both the caller's and BiBi's
+  `RECORD_AUDIO` permission and returns `ERROR_INSUFFICIENT_PERMISSIONS` if
+  either is missing.
+- `BibiRecognitionServiceResolver` chooses Pro
+  (`com.brycewg.asrkb.pro`) → OSS (`com.brycewg.asrkb`) from
+  `queryIntentServices("android.speech.RecognitionService")` and returns the
+  actual `ComponentName`; `SystemSpeechRecognizerClient` passes it to
+  `createSpeechRecognizer(service, component)`. If no BiBi service exists it
+  uses the system-default recognizer. Pure component selection is covered by
+  `BibiRecognitionServiceResolverTest`.
+- The external Pro component name is inferred from the Pro package; the resolver
+  queries the real service name instead of hardcoding it. **Not verified on a
+  device here** (no adb device, no BiBi app installed in this environment).
 
 ## Plugin compatibility check (static)
 
@@ -167,6 +220,8 @@ build-graph/environment issue, not a change from this feature.
   (HypervisorPlatform/AEHD missing); ARM64 image is rejected on the x86_64 host.
 - Therefore the following are build/test-static only:
   - `SpeechRecognizer.isRecognitionAvailable()` on a real phone.
+  - Targeting `com.brycewg.asrkb[.pro]/com.brycewg.asrkb.api.AsrRecognitionService`
+    and BiBi returning partial/final results over the standard SpeechRecognizer API.
   - Chinese recognition quality/latency, partial/final callback ordering.
   - Microphone permission flow from the IME.
   - Real `org.fcitx.fcitx5.android.plugin.clipboard_sync` binder + sync.
@@ -177,7 +232,11 @@ build-graph/environment issue, not a change from this feature.
 - [ ] Uninstall old Fcitx5 + plugin; install BibiKeyboard APK + plugin APK.
 - [ ] Enable BibiKeyboard as IME; finish setup.
 - [ ] Enable Clipboard Sync plugin; verify settings page opens and connection test succeeds.
-- [ ] Set `虚拟键盘 -> 空格键长按行为 = 语音输入`; select `语音输入引擎 = 系统语音识别（SpeechRecognizer）`.
+- [ ] Install/update BiBi-Keyboard (≥ v3.9.1); grant RECORD_AUDIO to both the IME and BiBi; set `虚拟键盘 -> 空格键长按行为 = 语音输入`; keep default `语音输入引擎 = BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi）`.
+- [ ] Check logcat for `Targeting BiBi RecognitionService: com.brycewg.asrkb.../com.brycewg.asrkb.api.AsrRecognitionService`; speak and verify BiBi handles the recognition.
+- [ ] With a BiBi build that has AIDL but no RecognitionService (old version), verify fallback to AIDL with the fallback toast.
+- [ ] Without BiBi installed, verify fallback to the system-default recognizer (or AIDL if available).
+- [ ] With no BiBi and no system recognizer service, verify the "no voice input engine" toast and no microphone prompt.
 - [ ] First voice trigger prompts for microphone permission; after granting, trigger again.
 - [ ] Speak; verify overlay wave appears, partial text enters composing, final text is committed.
 - [ ] Long-press voice while Fcitx preedit text is active: verify preedit is committed once and partial/final are not duplicated.
@@ -189,17 +248,22 @@ build-graph/environment issue, not a change from this feature.
 - [ ] Trigger an error (no network / no match) after partial text; verify partial is cleared and toast appears.
 - [ ] Switch input fields mid-session; verify no text goes into the new field.
 - [ ] Same-field `restartInput` (if reproducible) does not kill the session.
-- [ ] On a device without a recognition service: verify "当前设备没有可用的系统语音识别服务" toast.
-- [ ] Switch engine back to external `BiBi Keyboard / 言犀（外部 AIDL）`; verify existing path still works if the app is installed.
+- [ ] On a device where neither BiBi's RecognitionService nor a system recognizer is available and AIDL is unavailable: verify the "没有可用的语音输入引擎" toast.
+- [ ] Select external `BiBi Keyboard / 言犀（外部 AIDL）`; verify the AIDL path still works (requires BiBi's "allow external IME AIDL" toggle).
+- [ ] While a fallback-owned AIDL session is active, press Enter/hide the keyboard and verify it is cancelled (no late text, no lingering recording).
 - [ ] Copy Chinese/emoji text on phone; verify PC receives it via the plugin.
 - [ ] Copy text on PC; verify phone receives it while unlocked/locked.
 
 ## Known limitations
 
-- System `SpeechRecognizer` depends on the device's recognition service (Google
-  app or vendor recognizer); no automatic fallback to external engine.
-- No language selector; uses `Locale.getDefault()`.
-- No vendor/punctuation/streaming/correction features.
+- Default engine is now `SystemSpeechRecognizer`: it targets BiBi's standard
+  RecognitionService when present, otherwise the system-default recognizer, and
+  preflight-delegates to external AIDL when neither recognizer service is
+  available. Recognition errors after the session starts do not auto-switch.
+- BiBi's RecognitionService requires BiBi itself to hold RECORD_AUDIO and uses
+  BiBi's configured provider/language; the IME's language tag does not override it.
+- No language selector; no vendor/punctuation/streaming/correction features on the
+  standard SpeechRecognizer path (those remain AIDL-only).
 - No punctuation/audio-focus ducking for system engine (`asrkbDuckMediaOnRecord`
   is hidden when system engine is selected).
 - Only arm64-v8a built; x86_64 emulator build not produced for BibiKeyboard.

@@ -20,8 +20,8 @@ SyncClipboard 插件兼容。
 ## 2. 目标
 
 - 在 BibiKeyboard 主程序中新增「语音输入引擎」设置，可在以下两者间切换：
-  - 外部 BiBi Keyboard / 言犀（AIDL，保持现有行为，默认值）
-  - 系统 SpeechRecognizer（Android `android.speech.SpeechRecognizer`）
+  - BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi，默认值；不可用时回退系统默认识别服务）
+  - BiBi / 言犀（外部 AIDL，保留原有富功能链路）
 - 复用现有长按空格 / 点击停止的语音输入手势和语音覆盖层 UI。
 - 系统引擎支持 partial result 预览（`setComposingText`）和 final result 上屏
   （`finishComposing` + `commitText`）。
@@ -101,8 +101,8 @@ SyncClipboard 插件兼容。
 
 ```kotlin
 enum class VoiceInputEngine(override val stringRes: Int) : ManagedPreferenceEnum {
-    ExternalAsrkb(R.string.voice_input_engine_external),
-    SystemSpeechRecognizer(R.string.voice_input_engine_system)
+    SystemSpeechRecognizer(R.string.voice_input_engine_system),
+    ExternalAsrkb(R.string.voice_input_engine_external)
 }
 ```
 
@@ -115,12 +115,13 @@ enum class VoiceInputEngine(override val stringRes: Int) : ManagedPreferenceEnum
 val voiceInputEngine = enumList(
     R.string.voice_input_engine,
     "voice_input_engine",
-    VoiceInputEngine.ExternalAsrkb
+    VoiceInputEngine.SystemSpeechRecognizer
 ) { spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.VoiceInput }
 ```
 
 - key：`voice_input_engine`
-- 默认值：`ExternalAsrkb`（现有用户行为不变）
+- 默认值：`SystemSpeechRecognizer`（空格键 → SpeechRecognizer；BiBi 的
+  `AsrRecognitionService` 存在时显式指定它，否则回退系统默认识别服务）
 - 仅当空格长按行为为 `VoiceInput` 时显示
 - 现有 `asrkbDuckMediaOnRecord` 的 UI 显示条件增加
   `voiceInputEngine.getValue() == VoiceInputEngine.ExternalAsrkb`；
@@ -136,8 +137,9 @@ val voiceInputEngine = enumList(
 - `voice_input_engine`: "Voice input engine" / "语音输入引擎" / "語音輸入引擎"
 - `voice_input_engine_external`: "BiBi Keyboard / Yanxi (external AIDL)" /
   "BiBi Keyboard / 言犀（外部 AIDL）" / "BiBi Keyboard / 言犀（外部 AIDL）"
-- `voice_input_engine_system`: "System speech recognition (SpeechRecognizer)" /
-  "系统语音识别（SpeechRecognizer）" / "系統語音辨識（SpeechRecognizer）"
+- `voice_input_engine_system`: "BiBi / Yanxi via SpeechRecognizer (prefer BiBi)" /
+  "BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi）" /
+  "BiBi / 言犀（SpeechRecognizer 標準介面，優先 BiBi）"
 - `speech_engine_unavailable`: "No system speech recognition service is available"
   / "当前设备没有可用的系统语音识别服务" / "目前裝置沒有可用的系統語音辨識服務"
 - `speech_engine_start_failed`: "Failed to start system speech recognition" /
@@ -239,8 +241,11 @@ object VoiceInputClient {
    `holding = true`；清空 `partialConnection` / `partialShown`。
 4. 检查 `RECORD_AUDIO`：未授权则启动 `MicPermissionActivity`，Toast
    `speech_need_mic_permission`，隐藏覆盖层，复位并返回。
-5. 检查 `SpeechRecognizer.isRecognitionAvailable(service)`：不可用则 Toast
-   `speech_engine_unavailable`，隐藏覆盖层，复位并返回。
+5. 解析识别服务目标：`BibiRecognitionServiceResolver.find(service)` 通过
+   `queryIntentServices(android.speech.RecognitionService)` 选择 BiBi
+   `AsrRecognitionService`（Pro 优先，其次开源包）。若找到，记录目标组件；
+   若没找到且 `SpeechRecognizer.isRecognitionAvailable(service)` 为 false，
+   Toast `speech_engine_unavailable`，隐藏覆盖层，复位并返回。
 6. 调用一次 `service.finishComposing()`，提交当前 Fcitx 预编辑文本。长按空格
    不会自动提交 Fcitx preedit；若不先清掉 Fcitx 内部 composing，后续 `handleCursorUpdate`
    可能把直接写入 `InputConnection` 的 partial 当成 preedit 提交，或 `finishComposing`
@@ -249,7 +254,9 @@ object VoiceInputClient {
    否则无 partial/错误/超时后，下一次按键会带出旧 preedit 前缀造成重复）。reset 产生
    的空 `ClientPreeditEvent` 在本地 `composingText` 已为空时是 no-op，不会清掉之后
    写入的系统 partial。
-7. 在主线程创建 `SpeechRecognizer.createSpeechRecognizer(service)`，设置
+7. 在主线程创建识别器：有 BiBi 目标时使用
+   `SpeechRecognizer.createSpeechRecognizer(service, bibiTarget)`，否则使用
+   `SpeechRecognizer.createSpeechRecognizer(service)`（系统默认）；设置
    `RecognitionListener`（捕获本次 `sessionToken`），调用 `startListening(intent)`。
 8. 构造 `RecognizerIntent`：
    - `ACTION_RECOGNIZE_SPEECH`
@@ -482,9 +489,9 @@ internal object SystemSpeechRecognizerSupport {
 
 ## 10. 风险与限制
 
-- **SpeechRecognizer 服务可用性**：很多设备依赖 Google App 或厂商识别服务；
-  纯 AOSP/部分国行设备可能没有；需真机验证。不可用时只能提示，不自动回退到
-  外部引擎（用户可手动切换）。
+- **SpeechRecognizer 服务可用性**：BiBi `AsrRecognitionService` 存在时显式
+  指定它；没有时使用系统默认识别服务。两者都没有时在启动前回退外部 AIDL；
+  识别中途的错误（网络/无匹配等）不自动切换，避免要求用户重复说话。
 - **识别质量/延迟**：由系统服务决定，可能弱于 BiBi/言犀的专用供应商；不保证
   标点、流式、修正能力。
 - **网络/离线**：默认不强制离线；无网络可能报 network 错误。
@@ -501,10 +508,14 @@ internal object SystemSpeechRecognizerSupport {
 
 ## 11. 已做的默认决定（供审阅）
 
-- 默认引擎保持 `ExternalAsrkb`，避免破坏现有用户。
+- 默认引擎改为 `SystemSpeechRecognizer`：空格键 → SpeechRecognizer；BiBi
+  `AsrRecognitionService` 存在时由它完成识别（即 recon 委托 BiBi），否则
+  系统默认识别服务。`ExternalAsrkb` 仍保留为可选的 AIDL 富功能链路。
 - 系统引擎只接长按空格的语音路径；不改工具栏的语音输入法切换按钮。
 - 语言使用系统默认 locale，不新增语言选择器。
-- 错误只 Toast + 清理 partial/隐藏覆盖层，不自动重试/不自动回退。
+- 启动前不可用时只做一次跨引擎委托（选中引擎不可用 → 另一个可用引擎）；
+  两个都不可用则 Toast 无可用引擎。识别开始后的错误只 Toast + 清理 partial，
+  不自动重试/不自动切换。
 - 停止后覆盖层立即消失（保留现有 `StopVoiceInputAction` 行为）；8 秒无 final
   则兜底清理识别器和 partial。
 - 每次启动/结束都递增 session token；回车、切框、隐藏键盘、超时和错误都会让
@@ -512,6 +523,83 @@ internal object SystemSpeechRecognizerSupport {
 - 同一输入框的 `restartInput` 不打断会话；只有输入框 identity/generation 变化才取消。
 - 正在录音时重复长按不重启；已停止但 final 未到时再次长按，丢弃旧 final 并开始新会话。
 - 清理旧会话时不触发 `onDone`，避免快速重按时隐藏新会话的覆盖层。
+
+## 12. 追加优化：空格键 → SpeechRecognizer → BiBi RecognitionService
+
+### 12.1 调查结论
+
+- 外部 `BiBi-Keyboard` App（`com.brycewg.asrkb` / `.pro`）自 v3.9.1 起实现了
+  标准 Android `RecognitionService`：
+  `com.brycewg.asrkb.api.AsrRecognitionService`，在 App manifest 中导出并带
+  `android.speech.RecognitionService` intent-filter。其源码在
+  `BryceWG/BiBi-Keyboard` 的 `app/src/main/java/com/brycewg/asrkb/api/AsrRecognitionService.kt`。
+- 因此 `SpeechRecognizer.createSpeechRecognizer(context, ComponentName)` 可以
+  **显式指定 BiBi 的识别服务**，不需要 BiBi 是系统默认识别服务；也不需要
+  AIDL 的「允许外部输入法联动」开关。Android 11+ 所需的
+  `android.speech.RecognitionService` `<queries>` 已在清单中。
+- BibiKeyboard Fcitx fork 本身没有“对外暴露 SpeechRecognizer API”；它只是
+  **消费**外部 BiBi 的识别服务（之前消费 AIDL，这次增加消费标准
+  RecognitionService）。`IExternalSpeechService` 仍是可选 AIDL 富功能链路。
+- 系统 `SpeechRecognizer` 不能把识别委托给任意自定义 AIDL 服务；可行方式是
+  BiBi 自己实现 `RecognitionService` 并由 IME 显式指定组件，这已经具备。
+
+### 12.2 实现
+
+- 新增 `BibiRecognitionServiceResolver`：查询 `android.speech.RecognitionService`
+  intent，按 `com.brycewg.asrkb.pro` → `com.brycewg.asrkb` 顺序选择导出的
+  `AsrRecognitionService` 组件；找不到时返回 null。纯选择规则有 JVM 测试。
+- `SystemSpeechRecognizerClient`：
+  - `startOnMain` 解析 BiBi 组件；有目标时调用
+    `SpeechRecognizer.createSpeechRecognizer(service, bibiTarget)`，否则
+    `createSpeechRecognizer(service)`。
+  - `isAvailable(context)` = BiBi RecognitionService 存在 || 系统默认
+    `isRecognitionAvailable`。
+- `VoiceInputRouting`（纯逻辑 + 8 例测试）：
+  - 选中 `SystemSpeechRecognizer`：可用则用它（BiBi 优先，其次系统默认），
+    不可用则委托 `ExternalAsrkb`，两者都不可用返回 null。
+  - 选中 `ExternalAsrkb`：可用则用它，不可用则委托 `SystemSpeechRecognizer`，
+    两者都不可用返回 null。
+- `VoiceInputClient`：
+  - 启动前解析可用性并路由；无可用引擎 → 隐藏覆盖层 + 无引擎 Toast，不请求麦克风。
+  - 缺少 `RECORD_AUDIO` → 隐藏覆盖层 + 权限 Toast + `MicPermissionActivity`，
+    不做引擎回退（两个引擎都需要该权限）。
+  - 发生回退时显示一条短 Toast（`voice_input_fallback_to_system` /
+    `voice_input_fallback_to_external`），保留覆盖层。
+  - 记住 fallback 是否为外部 AIDL；当 fallback 外部 AIDL 活跃时，
+    `onReturnKey`/`onEditorAction`/`onInputViewHidden`/`onFinishInput` 会调用
+    `AsrkbSpeechClient.cancelHoldSession()` 并隐藏覆盖层，避免旧会话在回车/
+    隐藏键盘后继续提交。
+- `AsrkbSpeechClient`：
+  - 提取 `externalServiceComponents` 并提供 `isAvailable(context)`
+    （`getServiceInfo(...).exported`）。
+  - 新增 `cancelHoldSession()`：取消会话、停止录音、解绑，不提交 final。
+  - `onServiceConnected` 增加 `!holding` 守卫，修复“停止/取消后迟到的
+    bind 回调仍启动录音”的竞态。
+- 默认引擎改为 `SystemSpeechRecognizer`；显示标签改为
+  「BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi）」。
+- 新增 `voice_input_fallback_to_system` / `voice_input_fallback_to_external` /
+  `voice_input_no_engine_available` 文案（en/zh-rCN/zh-rTW/ja）；
+  `speech_error_permission` 更新为提示同时检查本应用与 BiBi/言犀的麦克风权限。
+
+### 12.3 明确不做
+
+- 不修改外部 BiBi App；不实现 IME 自己的桥接 `RecognitionService`。
+- 不在识别已经开始（onReady/已录音）后自动切换引擎；不自动重试。
+- 不改变外部 AIDL 的富功能（输入上下文、纠错、音频焦点等）；选择
+  `ExternalAsrkb` 时仍走原链路。
+- 不新增 AIDL 接口或对外 API；这是 IME 内部路由与平台 API 的组合。
+- 未构建纯系统默认引擎的独立选项；BiBi RecognitionService 存在时
+  `SystemSpeechRecognizer` 优先使用它，否则回退系统默认。
+
+### 12.4 真机待验证（新增）
+
+- [ ] 安装 BiBi-Keyboard（≥ v3.9.1）并授予其与 IME 麦克风权限；选择默认引擎；
+  长按空格，确认识别由 BiBi 完成（日志 `Targeting BiBi RecognitionService`）。
+- [ ] 只装旧版 BiBi（有 AIDL、无 RecognitionService）时，确认回退 AIDL 并出现
+  回退 Toast。
+- [ ] 不装 BiBi 时，确认回退系统默认识别服务。
+- [ ] 都不装/不可用时，确认无引擎 Toast 且不请求麦克风。
+- [ ] 回退外部 AIDL 后按回车/隐藏键盘，确认不会留下录音或迟到上屏。
 - 开始语音前先 `service.finishComposing()` 提交已有 Fcitx 预编辑；final 提交时不再
   调用 `service.finishComposing()`，只用 `commitText` 替换直接写入的 partial。
 - 开始语音时同时 `postFcitxJob { reset() }` 重置 Fcitx 引擎，保证无 partial/错误/
