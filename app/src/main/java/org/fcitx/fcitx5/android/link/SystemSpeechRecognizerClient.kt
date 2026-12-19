@@ -1,6 +1,7 @@
 package org.fcitx.fcitx5.android.link
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -9,7 +10,6 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import java.util.Locale
+import timber.log.Timber
 
 /**
  * Built-in Android SpeechRecognizer voice input, used when the user selects
@@ -25,7 +26,6 @@ import java.util.Locale
  * The external BiBi Keyboard / Yanxi AIDL path stays in [AsrkbSpeechClient].
  */
 object SystemSpeechRecognizerClient {
-    private const val TAG = "SystemSpeech"
     private const val STOP_TIMEOUT_MS = 8_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -34,6 +34,7 @@ object SystemSpeechRecognizerClient {
 
     @Volatile
     private var holding = false
+    @SuppressLint("StaticFieldLeak")
     private var serviceRef: FcitxInputMethodService? = null
     private var recognizer: SpeechRecognizer? = null
     private var sessionGeneration = 0L
@@ -78,7 +79,7 @@ object SystemSpeechRecognizerClient {
             r.setRecognitionListener(listener(service, token))
             r.startListening(recognizerIntent())
         } catch (t: Throwable) {
-            Log.w(TAG, "start failed", t)
+            Timber.w(t, "start failed")
             toast(service, service.getString(R.string.speech_engine_start_failed))
             endSession(clearPartial = false, cancel = false)
         }
@@ -99,7 +100,7 @@ object SystemSpeechRecognizerClient {
         runOnMain(service) {
             if (!gate.isActive(token)) return@runOnMain
             runCatching { recognizer?.stopListening() }.onFailure {
-                Log.w(TAG, "stopListening failed", it)
+                Timber.w(it, "stopListening failed")
                 endSession(clearPartial = true, cancel = true)
             }
         }
@@ -199,7 +200,7 @@ object SystemSpeechRecognizerClient {
                         partialShown = false
                         endSession(clearPartial = false, cancel = false)
                     } catch (t: Throwable) {
-                        Log.w(TAG, "commit failed", t)
+                        Timber.w(t, "commit failed")
                         toast(service, service.getString(R.string.speech_error_generic, SpeechRecognizer.ERROR_CLIENT))
                         endSession(clearPartial = true, cancel = false)
                     }
@@ -222,7 +223,7 @@ object SystemSpeechRecognizerClient {
                             partialConnection = connection
                             partialShown = true
                         }
-                        .onFailure { Log.w(TAG, "setComposingText failed", it) }
+                        .onFailure { Timber.w(it, "setComposingText failed") }
                 }
             }
 
@@ -286,7 +287,7 @@ object SystemSpeechRecognizerClient {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { service.startActivity(intent) }.onFailure {
-            Log.w(TAG, "Failed to start MicPermissionActivity", it)
+            Timber.w(it, "Failed to start MicPermissionActivity")
         }
     }
 
