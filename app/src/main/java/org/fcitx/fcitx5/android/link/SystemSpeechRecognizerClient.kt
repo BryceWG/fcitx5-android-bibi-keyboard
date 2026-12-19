@@ -76,6 +76,11 @@ object SystemSpeechRecognizerClient {
         // before we start writing raw composing text through InputConnection;
         // otherwise Fcitx's stale composing range can commit our partial mid-session.
         runCatching { service.finishComposing() }
+        // finishComposing() only clears local state and commits the app preedit; tell
+        // the Fcitx engine to drop its own preedit as well. The resulting empty
+        // ClientPreeditEvent is a no-op once composingText is empty, so it cannot
+        // clear a partial written later.
+        runCatching { service.postFcitxJob { reset() } }
         try {
             val r = SpeechRecognizer.createSpeechRecognizer(service)
             recognizer = r

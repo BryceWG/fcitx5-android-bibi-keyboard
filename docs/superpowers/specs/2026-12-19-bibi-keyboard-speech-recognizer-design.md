@@ -244,7 +244,11 @@ object VoiceInputClient {
 6. 调用一次 `service.finishComposing()`，提交当前 Fcitx 预编辑文本。长按空格
    不会自动提交 Fcitx preedit；若不先清掉 Fcitx 内部 composing，后续 `handleCursorUpdate`
    可能把直接写入 `InputConnection` 的 partial 当成 preedit 提交，或 `finishComposing`
-   重复提交 partial。
+   重复提交 partial。紧接着 `service.postFcitxJob { reset() }` 让 Fcitx 引擎也丢弃
+   自己的预编辑状态（`finishComposing()` 只清本地字段和 App 预编辑，不重置引擎；
+   否则无 partial/错误/超时后，下一次按键会带出旧 preedit 前缀造成重复）。reset 产生
+   的空 `ClientPreeditEvent` 在本地 `composingText` 已为空时是 no-op，不会清掉之后
+   写入的系统 partial。
 7. 在主线程创建 `SpeechRecognizer.createSpeechRecognizer(service)`，设置
    `RecognitionListener`（捕获本次 `sessionToken`），调用 `startListening(intent)`。
 8. 构造 `RecognizerIntent`：
@@ -510,5 +514,7 @@ internal object SystemSpeechRecognizerSupport {
 - 清理旧会话时不触发 `onDone`，避免快速重按时隐藏新会话的覆盖层。
 - 开始语音前先 `service.finishComposing()` 提交已有 Fcitx 预编辑；final 提交时不再
   调用 `service.finishComposing()`，只用 `commitText` 替换直接写入的 partial。
+- 开始语音时同时 `postFcitxJob { reset() }` 重置 Fcitx 引擎，保证无 partial/错误/
+  超时路径后下次按键不会重复旧 preedit 前缀。
 - 回车以 key event 发送时也取消系统会话（`onReturnKey`），外部 AIDL 不改。
 - 先只构建 arm64-v8a；如果真机是其他 ABI 再补。

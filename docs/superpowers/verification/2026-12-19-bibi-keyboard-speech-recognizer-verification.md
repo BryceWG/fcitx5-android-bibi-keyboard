@@ -24,7 +24,8 @@ Head: `748c434` (code + verification updates; docs commit follows)
   result/editor action/field switch/keyboard hide.
 - Session token invalidates late callbacks; 8 s stop timeout cleans up.
 - Commits existing Fcitx preedit once with `service.finishComposing()` before
-  starting the system session; final commit no longer calls `service.finishComposing()`
+  starting the system session and resets the Fcitx engine with `postFcitxJob { reset() }`;
+  final commit no longer calls `service.finishComposing()`
   (it only calls `commitText` so the partial composing text is replaced, not committed
   twice).
 - Enter sent as a key event (`TYPE_NULL` / `IME_FLAG_NO_ENTER_ACTION` /
@@ -180,6 +181,7 @@ build-graph/environment issue, not a change from this feature.
 - [ ] First voice trigger prompts for microphone permission; after granting, trigger again.
 - [ ] Speak; verify overlay wave appears, partial text enters composing, final text is committed.
 - [ ] Long-press voice while Fcitx preedit text is active: verify preedit is committed once and partial/final are not duplicated.
+- [ ] With Fcitx preedit active, trigger voice and stop with no partial/error/timeout; type the next key and verify the old preedit prefix is not duplicated and candidates reset.
 - [ ] Stop by release/tap; verify overlay hides and final text arrives once.
 - [ ] Press Back/hide keyboard while recording; verify mic stops and no late text is committed.
 - [ ] Press Enter/send while recording; verify late result does not append after send.
