@@ -181,7 +181,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val voiceInputEngine = enumList(
             R.string.voice_input_engine,
             "voice_input_engine",
-            VoiceInputEngine.ExternalAsrkb
+            VoiceInputEngine.SystemSpeechRecognizer
         ) { spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.VoiceInput }
 
         val voiceInputTapToStop = switch(

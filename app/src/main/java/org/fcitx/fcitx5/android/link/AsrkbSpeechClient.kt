@@ -30,6 +30,10 @@ import timber.log.Timber
 
 object AsrkbSpeechClient {
     private const val TAG = "AsrkbLink"
+    private val externalServiceComponents = listOf(
+        ComponentName("com.brycewg.asrkb.pro", "com.brycewg.asrkb.api.ExternalSpeechService"),
+        ComponentName("com.brycewg.asrkb", "com.brycewg.asrkb.api.ExternalSpeechService")
+    )
     private var bound = false
     private var connection: ServiceConnection? = null
     private var remote: IBinder? = null
@@ -55,6 +59,12 @@ object AsrkbSpeechClient {
     private var negotiationJob: kotlinx.coroutines.Job? = null
     private val negotiationGate = AsrkbNegotiationGate()
 
+    fun isAvailable(context: Context): Boolean = externalServiceComponents.any { component ->
+        runCatching { context.packageManager.getServiceInfo(component, 0) }
+            .getOrNull()
+            ?.exported == true
+    }
+
     fun startHoldSession(service: FcitxInputMethodService) {
         if (bound && remote != null && sessionId > 0) {
             if (!holding) {
@@ -75,6 +85,11 @@ object AsrkbSpeechClient {
         prepareInputTarget(service)
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (!holding) {
+                    Log.w(TAG, "Service connected after session ended; unbinding")
+                    unbind()
+                    return
+                }
                 try {
                     val b = binder ?: throw IllegalStateException("no binder")
                     remote = b
@@ -200,11 +215,7 @@ object AsrkbSpeechClient {
         }
         connection = conn
         // 依次尝试 Pro 包与开源包
-        val candidates = listOf(
-            ComponentName("com.brycewg.asrkb.pro", "com.brycewg.asrkb.api.ExternalSpeechService"),
-            ComponentName("com.brycewg.asrkb", "com.brycewg.asrkb.api.ExternalSpeechService")
-        )
-        for (c in candidates) {
+        for (c in externalServiceComponents) {
             val intent = Intent().apply { component = c }
             try {
                 bound = ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
@@ -224,6 +235,17 @@ object AsrkbSpeechClient {
             STATE_PROCESSING -> cancelSession()
             else -> cancelSession()
         }
+    }
+
+    /**
+     * Cancel an in-flight session (including one that is still binding) without
+     * committing a final result. Used when the fallback-owner is hidden/Entered.
+     */
+    fun cancelHoldSession() {
+        if (!holding && !bound) return
+        holding = false
+        cancelSession()
+        unbind()
     }
 
     fun isHolding(): Boolean = holding

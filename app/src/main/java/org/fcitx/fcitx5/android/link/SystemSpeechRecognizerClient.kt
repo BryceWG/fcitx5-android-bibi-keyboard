@@ -2,6 +2,7 @@ package org.fcitx.fcitx5.android.link
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -47,6 +48,12 @@ object SystemSpeechRecognizerClient {
         runOnMain(service) { startOnMain(service) }
     }
 
+    fun isAvailable(context: Context): Boolean =
+        runCatching {
+            BibiRecognitionServiceResolver.find(context) != null ||
+                SpeechRecognizer.isRecognitionAvailable(context)
+        }.getOrDefault(false)
+
     private fun startOnMain(service: FcitxInputMethodService) {
         if (holding) return
         if (recognizer != null || serviceRef != null) {
@@ -66,7 +73,8 @@ object SystemSpeechRecognizerClient {
             endSession(clearPartial = false, cancel = false)
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(service)) {
+        val bibiTarget = BibiRecognitionServiceResolver.find(service)
+        if (bibiTarget == null && !SpeechRecognizer.isRecognitionAvailable(service)) {
             toast(service, service.getString(R.string.speech_engine_unavailable))
             endSession(clearPartial = false, cancel = false)
             return
@@ -82,7 +90,13 @@ object SystemSpeechRecognizerClient {
         // clear a partial written later.
         runCatching { service.postFcitxJob { reset() } }
         try {
-            val r = SpeechRecognizer.createSpeechRecognizer(service)
+            val r = if (bibiTarget != null) {
+                Timber.i("Targeting BiBi RecognitionService: %s", bibiTarget.flattenToShortString())
+                SpeechRecognizer.createSpeechRecognizer(service, bibiTarget)
+            } else {
+                Timber.i("Targeting system-default SpeechRecognizer")
+                SpeechRecognizer.createSpeechRecognizer(service)
+            }
             recognizer = r
             r.setRecognitionListener(listener(service, token))
             r.startListening(recognizerIntent())
