@@ -225,8 +225,10 @@ object VoiceInputClient {
 
 1. 若 `holding == true`（正在录音）：直接返回，重复长按不重启会话。
 2. 若 `recognizer != null`（已停止但还在等 final，或上一个会话残留）：
-   `endSession(clearPartial = true, cancel = true)`，丢弃旧会话的 pending final，
-   再开始新会话（与外部客户端「stale session 先 unbind 再重开」一致）。
+   `endSession(clearPartial = true, cancel = true, notifyDone = false)`，丢弃旧会话
+   的 pending final，再开始新会话（与外部客户端「stale session 先 unbind 再重开」
+   一致）；`notifyDone = false` 保留本次长按刚显示的覆盖层，避免它被旧会话清理
+   提前隐藏。
 3. `sessionToken++`；`sessionEditorGeneration = editorGeneration.currentGeneration`；
    `holding = true`；清空 `partialConnection` / `partialShown`。
 4. 检查 `RECORD_AUDIO`：未授权则启动 `MicPermissionActivity`，Toast
@@ -293,13 +295,13 @@ object VoiceInputClient {
   一样，停止后覆盖层立即消失，final 文本随后到达并上屏。`endSession` 里的
   `onDone` 是幂等的兜底，不负责保持覆盖层到 final。
 
-`endSession(clearPartial: Boolean, cancel: Boolean)`：
+`endSession(clearPartial: Boolean, cancel: Boolean, notifyDone: Boolean = true)`：
 
 - 先 `sessionToken++`（让所有迟到回调失效）；`holding = false`；取消 8 秒兜底。
 - 若 `clearPartial` 且 `partialShown`：按上面的 partial 清理规则清理。
 - 若 `cancel`：主线程 `recognizer?.cancel()`；随后 `recognizer?.destroy()` 并置 null。
 - 调用 `VoiceOverlayUiBridge.onDone?.invoke()`；清理 `partialConnection`、
-  `serviceRef = null`。
+  `serviceRef = null`。仅 `startHoldSession` 清理旧会话时传 `notifyDone = false`。
 
 生命周期：
 
@@ -386,7 +388,9 @@ internal object SystemSpeechRecognizerSupport {
 - `app/src/main/java/org/fcitx/fcitx5/android/link/VoiceInputClient.kt`
 - `app/src/main/java/org/fcitx/fcitx5/android/link/SystemSpeechRecognizerClient.kt`
 - `app/src/main/java/org/fcitx/fcitx5/android/link/SystemSpeechRecognizerSupport.kt`
+- `app/src/main/java/org/fcitx/fcitx5/android/link/SpeechSessionGate.kt`
 - `app/src/test/java/org/fcitx/fcitx5/android/link/SystemSpeechRecognizerSupportTest.kt`
+- `app/src/test/java/org/fcitx/fcitx5/android/link/SpeechSessionGateTest.kt`
 
 修改：
 
@@ -486,4 +490,5 @@ internal object SystemSpeechRecognizerSupport {
   迟到回调失效。
 - 同一输入框的 `restartInput` 不打断会话；只有输入框 identity/generation 变化才取消。
 - 正在录音时重复长按不重启；已停止但 final 未到时再次长按，丢弃旧 final 并开始新会话。
+- 清理旧会话时不触发 `onDone`，避免快速重按时隐藏新会话的覆盖层。
 - 先只构建 arm64-v8a；如果真机是其他 ABI 再补。
