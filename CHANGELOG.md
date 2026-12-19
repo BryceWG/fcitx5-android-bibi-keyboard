@@ -8,6 +8,46 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- target BiBi RecognitionService and delegate voice engines ([706629d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/706629d9d1754848b2d41e3f1e211357c3c8db33))
+- add system SpeechRecognizer voice engine ([c7a947d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/c7a947d7108e47c90b12c99ebb34d57a515c25d3))
+- add speech session token guard ([b4d6bfe](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/b4d6bfe4a242bf806e91c0da1ef1da979bd7bb13))
+- add speech recognition support helpers and strings ([9bee53d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/9bee53dcac7ca8cc30ef0533bfb9f3174ebe8a75))
+
+### Fixed
+- preserve external correction reports and guard stale binds ([9ec62d5](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/9ec62d5b2b4fbde834cc444dee78642a1f59f300))
+- reset Fcitx engine preedit before system speech ([e0919d1](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/e0919d104b29fe10bcf5a07550413db87731370b))
+- commit preedit before speech and cancel on key-event enter ([45000ca](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/45000cacfee327abe800e67c0bc62d609cd640a6))
+- schedule speech stop timeout before stopListening ([018858f](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/018858f8c3f89a28dde5e4f1c3b26a89a6dcadfa))
+
+### Documentation
+- record v0.2.0 build and PR summary ([19c3aa7](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/19c3aa7fa03eb22015b87baeb24aed75b19a899c))
+- record final BiBi SpeechRecognizer artifact ([31882a7](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/31882a77902b5842d98413be4c3527a420c797cc))
+- record BiBi RecognitionService targeting and voice fallback ([6e71bb3](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/6e71bb31dc739847fd68408cc3afb837a119edec))
+- record final engine-reset artifact ([4f2dd39](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/4f2dd3980cb82ed26bce5e4e9d26bac0e83d9eb1))
+- record rebuilt artifact and review fixes ([97b3f02](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/97b3f02d21824dfae88712a2792d3768b6ec78ee))
+- record SpeechRecognizer implementation and verification ([c89836e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/c89836e99b636edc6de1a35f8a998e4759349e8d))
+- address builder check and add implementation plan ([a65948e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/a65948e656b2d646e5d0f185655eb1f517a043d8))
+- design system SpeechRecognizer voice engine ([974991a](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/974991ac139293dc3bf741f5cbfa627374961c45))
+
+### Build
+- use GCS Maven Central mirror in CI ([1601094](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/160109498a863110d7bff9719cde8c22fff3c32d))
+- use official Google repo and Aliyun fallbacks in CI ([c41e83f](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/c41e83f09547b0ad67f930b97fb58798ba0d03ce))
+- gate Aliyun mirrors to local builds ([dd48d1d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/dd48d1d14a5413bc8fb95337a29ef75a57f51052))
+- add Aliyun Maven mirrors for this environment ([b389163](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/b389163a42fada45a8cc33d399c3b64ab822d246))
+
+### CI
+- diagnose KSP resolution with info logging ([7952039](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/7952039881527629f753a16b51368fa0f4de8575))
+- probe KSP artifacts and mirror body ([b227d97](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/b227d971478b66fffa16b34b59483c05eed538b2))
+- probe dependency endpoints ([7f1d993](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/7f1d9934b5a00631b2b5da3a216d435cbdd7201c))
+- scope main unit tests to relevant suites ([71c2cb4](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/71c2cb494e7dfbcbd242a3e23c6dad8244eb5078))
+- add PR validation, auto release and upstream sync workflows ([1e07578](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/1e07578533c41ca991933cb721635a6ef6c70641))
+
+### Maintenance
+- use Timber and document service ref in speech client ([bed63bd](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/bed63bd2085ae1f05d4f108f928e957acea7e1e7))
+
 ## [0.1.3-2] - upstream baseline
 
 - Upstream tag `0.1.3-2` from `BryceWG/fcitx5-android-bibi-keyboard`
