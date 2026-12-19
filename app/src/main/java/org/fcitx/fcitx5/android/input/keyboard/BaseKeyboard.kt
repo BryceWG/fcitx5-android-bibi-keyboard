@@ -25,7 +25,7 @@ import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.GestureType
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListener
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
-import org.fcitx.fcitx5.android.link.AsrkbSpeechClient
+import org.fcitx.fcitx5.android.link.VoiceInputClient
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -182,7 +182,7 @@ abstract class BaseKeyboard(
                             }
                         }
                         GestureType.Up -> {
-                            if (!(voiceInputTapToStop.getValue() && AsrkbSpeechClient.isHolding())) {
+                            if (!(voiceInputTapToStop.getValue() && VoiceInputClient.isHolding())) {
                                 onAction(KeyAction.StopVoiceInputAction)
                             }
                             false
@@ -217,7 +217,7 @@ abstract class BaseKeyboard(
                 when (it) {
                     is KeyDef.Behavior.Press -> {
                         setOnClickListener { _ ->
-                            if (def is SpaceKey && voiceInputTapToStop.getValue() && AsrkbSpeechClient.isHolding()) {
+                            if (def is SpaceKey && voiceInputTapToStop.getValue() && VoiceInputClient.isHolding()) {
                                 onAction(KeyAction.StopVoiceInputAction)
                             } else {
                                 onAction(it.action)

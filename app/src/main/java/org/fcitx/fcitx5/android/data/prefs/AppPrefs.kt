@@ -20,6 +20,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
+import org.fcitx.fcitx5.android.input.keyboard.VoiceInputEngine
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.link.ASRKB_CLIPBOARD_SYNC_ENABLED_KEY
@@ -176,7 +177,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "space_long_press_behavior",
             SpaceLongPressBehavior.None
         )
-        
+
+        val voiceInputEngine = enumList(
+            R.string.voice_input_engine,
+            "voice_input_engine",
+            VoiceInputEngine.SystemSpeechRecognizer
+        ) { spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.VoiceInput }
+
         val voiceInputTapToStop = switch(
             R.string.voice_input_tap_to_stop,
             "voice_input_tap_to_stop",
@@ -188,7 +195,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "asrkb_duck_media_on_record",
             true,
             R.string.asrkb_duck_media_on_record_summary
-        ) { spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.VoiceInput }
+        ) {
+            spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.VoiceInput &&
+                voiceInputEngine.getValue() == VoiceInputEngine.ExternalAsrkb
+        }
         
         val spaceSwipeMoveCursor =
             switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)

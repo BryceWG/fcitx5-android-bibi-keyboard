@@ -182,7 +182,7 @@ class CommonKeyActionListener :
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
                         SpaceLongPressBehavior.VoiceInput -> {
-                            // 先显示语音占位覆盖层，并注册 UI 桥接回调，再启动外部言犀会话
+                            // 先显示语音占位覆盖层，并注册 UI 桥接回调，再按引擎启动会话
                             runCatching {
                                 val kw = (windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow)
                                 ContextCompat.getMainExecutor(service).execute { kw.showVoiceOverlay() }
@@ -196,7 +196,7 @@ class CommonKeyActionListener :
                                     ContextCompat.getMainExecutor(service).execute { kw.hideVoiceOverlay() }
                                 }
                             }
-                            org.fcitx.fcitx5.android.link.AsrkbSpeechClient.startHoldSession(service)
+                            org.fcitx.fcitx5.android.link.VoiceInputClient.startHoldSession(service)
                         }
                     }
                 }
@@ -207,7 +207,7 @@ class CommonKeyActionListener :
                         ContextCompat.getMainExecutor(service).execute { kw.hideVoiceOverlay() }
                     }
                     org.fcitx.fcitx5.android.link.VoiceOverlayUiBridge.clear()
-                    org.fcitx.fcitx5.android.link.AsrkbSpeechClient.stopHoldSession()
+                    org.fcitx.fcitx5.android.link.VoiceInputClient.stopHoldSession()
                 }
                 else -> {}
             }

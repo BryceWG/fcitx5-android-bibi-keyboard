@@ -66,7 +66,7 @@ import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.link.AsrkbClipboardSyncBridge
-import org.fcitx.fcitx5.android.link.AsrkbSpeechClient
+import org.fcitx.fcitx5.android.link.VoiceInputClient
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -388,19 +388,23 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL ||
                 imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_ENTER_ACTION)
             ) {
+                VoiceInputClient.onReturnKey()
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
                 return
             }
             if (actionLabel?.isNotEmpty() == true && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
-                AsrkbSpeechClient.onEditorAction()
+                VoiceInputClient.onEditorAction()
                 currentInputConnection.performEditorAction(actionId)
                 return
             }
             when (val action = imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_UNSPECIFIED,
-                EditorInfo.IME_ACTION_NONE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                EditorInfo.IME_ACTION_NONE -> {
+                    VoiceInputClient.onReturnKey()
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                }
                 else -> {
-                    AsrkbSpeechClient.onEditorAction()
+                    VoiceInputClient.onEditorAction()
                     currentInputConnection.performEditorAction(action)
                 }
             }
@@ -579,6 +583,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onWindowHidden() {
+        VoiceInputClient.onInputViewHidden()
         asrkbClipboardSyncBridge.windowHidden()
         super.onWindowHidden()
     }
@@ -741,7 +746,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
-        AsrkbSpeechClient.onStartInput(attribute, restarting)
+        VoiceInputClient.onStartInput(attribute, restarting)
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
         // initialSel{Start,End} is outdated. but it's the client app's responsibility to send
@@ -813,7 +818,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             cursorUpdateIndex
         )
         inputView?.updateSelection(newSelStart, newSelEnd)
-        AsrkbSpeechClient.onEditorEvent(this)
+        VoiceInputClient.onEditorEvent(this)
     }
 
     private val contentSize = floatArrayOf(0f, 0f)
@@ -1067,6 +1072,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
+        VoiceInputClient.onInputViewHidden()
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
         currentInputConnection?.apply {
@@ -1083,7 +1089,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         Timber.d("onFinishInput")
-        AsrkbSpeechClient.onFinishInput()
+        VoiceInputClient.onFinishInput()
         postFcitxJob {
             focus(false)
         }
@@ -1103,7 +1109,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
-        AsrkbSpeechClient.onServiceDestroyed(this)
+        VoiceInputClient.onServiceDestroyed(this)
         asrkbClipboardSyncBridge.destroy()
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
