@@ -1,0 +1,47 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Open or update upstream sync PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          git remote add upstream https://github.com/BryceWG/fcitx5-android-bibi-keyboard.git
+          git fetch upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Fork master already contains upstream/master."
+            exit 0
+          fi
+          BRANCH="chore/sync-upstream-$(date -u +%Y%m%d)"
+          git checkout -B "$BRANCH"
+          if ! git merge --no-edit upstream/master; then
+            echo "Upstream merge has conflicts; resolve locally, then push a sync branch and open a PR." >&2
+            git merge --abort
+            exit 1
+          fi
+          git push origin "$BRANCH"
+          if gh pr list --head "$BRANCH" --base master --json number --jq '.[0].number // empty' | grep -q .; then
+            echo "Sync PR already exists for $BRANCH."
+          else
+            gh pr create --base master --head "$BRANCH" \
+              --title "chore: sync upstream master" \
+              --body "Automated sync of BryceWG/fcitx5-android-bibi-keyboard master into the fork. Review and merge through CI; preserve fork-only VERSION/CHANGELOG/CI files and re-check the SpeechRecognizer changes when upstream touches voice input."
+          fi
