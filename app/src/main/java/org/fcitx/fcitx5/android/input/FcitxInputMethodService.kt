@@ -388,6 +388,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL ||
                 imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_ENTER_ACTION)
             ) {
+                VoiceInputClient.onReturnKey()
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
                 return
             }
@@ -398,7 +399,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             when (val action = imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_UNSPECIFIED,
-                EditorInfo.IME_ACTION_NONE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                EditorInfo.IME_ACTION_NONE -> {
+                    VoiceInputClient.onReturnKey()
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                }
                 else -> {
                     VoiceInputClient.onEditorAction()
                     currentInputConnection.performEditorAction(action)

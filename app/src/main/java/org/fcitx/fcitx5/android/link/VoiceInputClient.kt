@@ -41,6 +41,15 @@ object VoiceInputClient {
         SystemSpeechRecognizerClient.onEditorAction()
     }
 
+    /**
+     * Enter/return that is sent as a key event (not performEditorAction).
+     * Only the system engine needs to cancel here; external AIDL behavior is
+     * intentionally unchanged.
+     */
+    internal fun onReturnKey() {
+        SystemSpeechRecognizerClient.onEditorAction()
+    }
+
     internal fun onEditorEvent(service: FcitxInputMethodService) {
         AsrkbSpeechClient.onEditorEvent(service)
         SystemSpeechRecognizerClient.onEditorEvent(service)

@@ -53,7 +53,7 @@ object SystemSpeechRecognizerClient {
             endSession(clearPartial = true, cancel = true, notifyDone = false)
         }
         serviceRef = service
-        gate.begin()
+        val token = gate.begin()
         sessionGeneration = editorGeneration.currentGeneration
         holding = true
         partialConnection = null
@@ -72,7 +72,10 @@ object SystemSpeechRecognizerClient {
             return
         }
 
-        val token = gate.activeToken
+        // A long-press voice gesture does not commit Fcitx preedit. Commit it once
+        // before we start writing raw composing text through InputConnection;
+        // otherwise Fcitx's stale composing range can commit our partial mid-session.
+        runCatching { service.finishComposing() }
         try {
             val r = SpeechRecognizer.createSpeechRecognizer(service)
             recognizer = r
@@ -135,7 +138,7 @@ object SystemSpeechRecognizerClient {
 
     internal fun onServiceDestroyed(service: FcitxInputMethodService) {
         if (serviceRef === service) {
-            endSession(clearPartial = false, cancel = true)
+            endSession(clearPartial = true, cancel = true)
         }
     }
 
@@ -191,11 +194,19 @@ object SystemSpeechRecognizerClient {
                 runOnMain(service) {
                     if (!gate.isActive(token)) return@runOnMain
                     if (service.currentInputConnection == null) {
+                        Timber.w("No input connection; dropping speech result")
                         endSession(clearPartial = true, cancel = false)
+                        toast(
+                            service,
+                            service.getString(R.string.speech_error_generic, SpeechRecognizer.ERROR_CLIENT)
+                        )
                         return@runOnMain
                     }
                     try {
-                        service.finishComposing()
+                        // Do not call service.finishComposing() here: it would commit
+                        // Fcitx's composing state (and any app composing text) before
+                        // commitText, duplicating the partial. commitText replaces the
+                        // raw composing text directly.
                         service.commitText(text)
                         partialShown = false
                         endSession(clearPartial = false, cancel = false)
@@ -243,7 +254,8 @@ object SystemSpeechRecognizerClient {
         notifyDone: Boolean = true
     ) {
         if (serviceRef == null && recognizer == null && !holding && gate.activeToken == 0L) return
-        val service = serviceRef
+        val oldService = serviceRef
+        val oldRecognizer = recognizer
         gate.end()
         holding = false
         stopTimeout?.let { mainHandler.removeCallbacks(it) }
@@ -251,20 +263,21 @@ object SystemSpeechRecognizerClient {
         val partial = if (clearPartial && partialShown) partialConnection else null
         partialConnection = null
         partialShown = false
-        runOnMain(service) {
+        recognizer = null
+        serviceRef = null
+        runOnMain(oldService) {
             if (partial != null) {
                 runCatching { partial.setComposingText("", 1) }
                 runCatching { partial.finishComposingText() }
             }
-            recognizer?.let { r ->
+            oldRecognizer?.let { r ->
                 if (cancel) runCatching { r.cancel() }
                 runCatching { r.destroy() }
             }
-            recognizer = null
-            if (notifyDone) {
+            // If a newer session already started, do not hide its overlay.
+            if (notifyDone && gate.activeToken == 0L) {
                 runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
             }
-            serviceRef = null
         }
     }
 

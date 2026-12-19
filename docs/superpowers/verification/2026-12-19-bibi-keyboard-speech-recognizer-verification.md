@@ -23,6 +23,16 @@ Head: `5c22ce0` (plus docs commit)
   `setComposingText("", 1)` + `finishComposingText()` on error/timeout/empty
   result/editor action/field switch/keyboard hide.
 - Session token invalidates late callbacks; 8 s stop timeout cleans up.
+- Commits existing Fcitx preedit once with `service.finishComposing()` before
+  starting the system session; final commit no longer calls `service.finishComposing()`
+  (it only calls `commitText` so the partial composing text is replaced, not committed
+  twice).
+- Enter sent as a key event (`TYPE_NULL` / `IME_FLAG_NO_ENTER_ACTION` /
+  `IME_ACTION_UNSPECIFIED` / `IME_ACTION_NONE`) cancels the system session via
+  `VoiceInputClient.onReturnKey()`; external AIDL behavior is unchanged.
+- `endSession` captures the old service/recognizer/partial before invalidating the
+  token, so an off-main cleanup cannot destroy a newer session; overlay `onDone` is
+  suppressed if a newer session is active.
 - Changed `space_behavior_voice_input` labels to drop "(AIDL)" since the gesture is
   now engine-selectable.
 
@@ -36,12 +46,12 @@ $env:ANDROID_HOME='D:\Android\Sdk'
 .\gradlew.bat testDebugUnitTest --no-daemon --console=plain
 ```
 
-Result: 32 tests, 31 passed, 1 failed:
+Result: 34 tests, 33 passed, 1 failed:
 
 - `AsrkbClipboardSyncStateTest`: 7/7
 - `AsrkbExternalInputSessionTest`: 10/10
 - `AsrkbRecordingAudioFocusControllerTest`: 6/6
-- `SpeechSessionGateTest`: 2/2
+- `SpeechSessionGateTest`: 4/4
 - `SystemSpeechRecognizerSupportTest`: 2/2
 - `StringEscapeTest`: 2/2
 - `ThemeSerializationTest`: 2/3 — `version2` fails (`Migration shouldn't happen expected:<false> but was:<true>`).
@@ -63,7 +73,7 @@ Focused run excluding the pre-existing test:
   --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (29 tests).
+Result: `BUILD SUCCESSFUL` (31 tests).
 
 ## Build
 
@@ -169,9 +179,11 @@ build-graph/environment issue, not a change from this feature.
 - [ ] Set `虚拟键盘 -> 空格键长按行为 = 语音输入`; select `语音输入引擎 = 系统语音识别（SpeechRecognizer）`.
 - [ ] First voice trigger prompts for microphone permission; after granting, trigger again.
 - [ ] Speak; verify overlay wave appears, partial text enters composing, final text is committed.
+- [ ] Long-press voice while Fcitx preedit text is active: verify preedit is committed once and partial/final are not duplicated.
 - [ ] Stop by release/tap; verify overlay hides and final text arrives once.
 - [ ] Press Back/hide keyboard while recording; verify mic stops and no late text is committed.
 - [ ] Press Enter/send while recording; verify late result does not append after send.
+- [ ] In a field that sends Enter as a key event (e.g. no enter action), stop voice and press Enter; verify a late final is not appended after Enter.
 - [ ] Trigger an error (no network / no match) after partial text; verify partial is cleared and toast appears.
 - [ ] Switch input fields mid-session; verify no text goes into the new field.
 - [ ] Same-field `restartInput` (if reproducible) does not kill the session.
@@ -190,3 +202,6 @@ build-graph/environment issue, not a change from this feature.
   is hidden when system engine is selected).
 - Only arm64-v8a built; x86_64 emulator build not produced for BibiKeyboard.
 - Existing pre-existing `ThemeSerializationTest.version2` failure remains.
+- `:app:lintDebug` remains red on pre-existing baseline issues (302 errors in unrelated
+  files such as `AsrkbClipboardSyncBridge.kt`, layouts, etc.); the new speech client
+  previously logged LogNotTimber/StaticFieldLeak warnings, addressed in `a0761c9`.

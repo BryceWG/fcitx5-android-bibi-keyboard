@@ -186,6 +186,7 @@ object VoiceInputClient {
     internal fun onStartInput(info: EditorInfo, restarting: Boolean) { ... }
     internal fun onFinishInput() { ... }
     internal fun onEditorAction() { ... }
+    internal fun onReturnKey() { ... }
     internal fun onEditorEvent(service: FcitxInputMethodService) { ... }
     internal fun onInputViewHidden() { ... }
 }
@@ -199,6 +200,11 @@ object VoiceInputClient {
   `onFinishInputView()` 中调用 `VoiceInputClient.onInputViewHidden()`（放在现有
   `finishComposingText()` 之前）。`onInputViewHidden` 只转发给系统客户端，
   不改变外部客户端现有行为。
+- `FcitxInputMethodService.performEditorAction()` 中，Enter 作为 key event 发送的
+  两个分支（`TYPE_NULL` / `IME_FLAG_NO_ENTER_ACTION` 和
+  `IME_ACTION_UNSPECIFIED` / `IME_ACTION_NONE`）调用 `VoiceInputClient.onReturnKey()`；
+  该方法只取消系统会话，外部 AIDL 行为保持不变。`performEditorAction` 分支继续
+  调用 `onEditorAction()`。
 
 `stopHoldSession()` 同时调用两个客户端，保证切换引擎后不会残留会话；两个客户端
 都应在非活动时快速返回。`isHolding()` 用逻辑或，保证手势判断不依赖引擎。
@@ -235,9 +241,13 @@ object VoiceInputClient {
    `speech_need_mic_permission`，隐藏覆盖层，复位并返回。
 5. 检查 `SpeechRecognizer.isRecognitionAvailable(service)`：不可用则 Toast
    `speech_engine_unavailable`，隐藏覆盖层，复位并返回。
-6. 在主线程创建 `SpeechRecognizer.createSpeechRecognizer(service)`，设置
+6. 调用一次 `service.finishComposing()`，提交当前 Fcitx 预编辑文本。长按空格
+   不会自动提交 Fcitx preedit；若不先清掉 Fcitx 内部 composing，后续 `handleCursorUpdate`
+   可能把直接写入 `InputConnection` 的 partial 当成 preedit 提交，或 `finishComposing`
+   重复提交 partial。
+7. 在主线程创建 `SpeechRecognizer.createSpeechRecognizer(service)`，设置
    `RecognitionListener`（捕获本次 `sessionToken`），调用 `startListening(intent)`。
-7. 构造 `RecognizerIntent`：
+8. 构造 `RecognizerIntent`：
    - `ACTION_RECOGNIZE_SPEECH`
    - `EXTRA_LANGUAGE_MODEL = LANGUAGE_MODEL_FREE_FORM`
    - `EXTRA_LANGUAGE = Locale.getDefault().toLanguageTag()`
@@ -262,8 +272,9 @@ object VoiceInputClient {
     cancel = false)`。
   - 若 editor generation 已变化：`endSession(clearPartial = true, cancel = true)`，
     不上屏。
-  - 否则主线程：`service.finishComposing()` → `service.commitText(text)`（与外部
-    客户端一致；`commitText` 会替换 InputConnection 中的 composing 文本），成功后
+  - 否则主线程：**不要**调用 `service.finishComposing()`（它会提交 Fcitx composing，
+    导致 partial 先被提交、final 再追加而重复）；直接 `service.commitText(text)`，
+    `commitText` 会替换 InputConnection 中的 composing 文本。成功后
     `partialShown = false`，`endSession(clearPartial = false, cancel = false)`。
     提交异常则清 partial、Toast generic、结束。
 - `onError(error)`：若 token 有效，先 `endSession(clearPartial = true,
@@ -297,11 +308,15 @@ object VoiceInputClient {
 
 `endSession(clearPartial: Boolean, cancel: Boolean, notifyDone: Boolean = true)`：
 
-- 先 `sessionToken++`（让所有迟到回调失效）；`holding = false`；取消 8 秒兜底。
+- 先捕获 `oldService` / `oldRecognizer` / `oldPartial`，再 `gate.end()` 让所有迟到
+  回调失效；`holding = false`；取消 8 秒兜底；同步清空 `partialConnection`、
+  `partialShown`、`recognizer`、`serviceRef`。
 - 若 `clearPartial` 且 `partialShown`：按上面的 partial 清理规则清理。
-- 若 `cancel`：主线程 `recognizer?.cancel()`；随后 `recognizer?.destroy()` 并置 null。
-- 调用 `VoiceOverlayUiBridge.onDone?.invoke()`；清理 `partialConnection`、
-  `serviceRef = null`。仅 `startHoldSession` 清理旧会话时传 `notifyDone = false`。
+- 主线程清理 `oldPartial`；若 `cancel` 对 `oldRecognizer` 调用 `cancel()`，随后
+  `destroy()`；不会读取/销毁之后新会话的 recognizer。
+- 仅当 `notifyDone && gate.activeToken == 0L` 时调用
+  `VoiceOverlayUiBridge.onDone?.invoke()`，避免旧清理隐藏新会话的覆盖层。
+  仅 `startHoldSession` 清理旧会话时传 `notifyDone = false`。
 
 生命周期：
 
@@ -313,13 +328,15 @@ object VoiceInputClient {
 - `onEditorAction()`：若在会话则先 `endSession(clearPartial = true,
   cancel = true)`，让 token 失效并在回车发送前清掉 partial；迟到的 final 不会
   在发送后追加。
+- 回车作为 key event 发送的分支：`onReturnKey()` 只取消系统会话（token 失效 +
+  partial 清理），不调用外部 `AsrkbSpeechClient.onEditorAction()`，保持外部路径原行为。
 - `onEditorEvent(service)`：无操作（系统引擎无纠错观察）。
 - `onInputViewHidden()`：若在会话则 `endSession(clearPartial = true,
   cancel = true)`；在 `onWindowHidden()` 和 `onFinishInputView()` 中都调用，
   防止隐藏键盘后麦克风继续录音、`finishComposingText()` 把 partial 提交后再
   追加 final 造成重复文本。
 - `onServiceDestroyed(service)`：若 `serviceRef === service`，
-  `endSession(clearPartial = false, cancel = true)`。
+  `endSession(clearPartial = true, cancel = true)`（连接若仍有效则尽量清 partial）。
 
 线程约定：
 
@@ -491,4 +508,7 @@ internal object SystemSpeechRecognizerSupport {
 - 同一输入框的 `restartInput` 不打断会话；只有输入框 identity/generation 变化才取消。
 - 正在录音时重复长按不重启；已停止但 final 未到时再次长按，丢弃旧 final 并开始新会话。
 - 清理旧会话时不触发 `onDone`，避免快速重按时隐藏新会话的覆盖层。
+- 开始语音前先 `service.finishComposing()` 提交已有 Fcitx 预编辑；final 提交时不再
+  调用 `service.finishComposing()`，只用 `commitText` 替换直接写入的 partial。
+- 回车以 key event 发送时也取消系统会话（`onReturnKey`），外部 AIDL 不改。
 - 先只构建 arm64-v8a；如果真机是其他 ABI 再补。

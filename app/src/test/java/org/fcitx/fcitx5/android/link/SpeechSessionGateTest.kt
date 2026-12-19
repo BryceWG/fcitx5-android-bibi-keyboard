@@ -36,4 +36,31 @@ class SpeechSessionGateTest {
         val second = gate.begin()
         assertTrue(gate.isActive(second))
     }
+
+    @Test
+    fun repeatedCyclesNeverReactivateStaleTokens() {
+        val gate = SpeechSessionGate()
+        val tokens = mutableListOf<Long>()
+        repeat(4) {
+            tokens += gate.begin()
+            gate.end()
+        }
+        assertEquals(tokens.size, tokens.toSet().size)
+        tokens.forEach { assertFalse(gate.isActive(it)) }
+
+        val active = gate.begin()
+        assertTrue(gate.isActive(active))
+        tokens.forEach { assertFalse(gate.isActive(it)) }
+        gate.end()
+    }
+
+    @Test
+    fun endBeforeBeginIsSafe() {
+        val gate = SpeechSessionGate()
+        gate.end()
+        assertEquals(0L, gate.activeToken)
+        val token = gate.begin()
+        assertTrue(gate.isActive(token))
+        gate.end()
+    }
 }

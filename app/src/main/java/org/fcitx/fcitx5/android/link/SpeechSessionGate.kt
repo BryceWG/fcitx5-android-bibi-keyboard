@@ -3,6 +3,7 @@ package org.fcitx.fcitx5.android.link
 internal class SpeechSessionGate {
     private var nextToken = 0L
 
+    @Volatile
     var activeToken: Long = 0L
         private set
 

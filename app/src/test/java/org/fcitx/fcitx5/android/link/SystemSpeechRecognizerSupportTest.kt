@@ -62,6 +62,10 @@ class SystemSpeechRecognizerSupportTest {
             R.string.speech_error_generic,
             SystemSpeechRecognizerSupport.errorMessageRes(123456)
         )
+        assertEquals(
+            R.string.speech_error_generic,
+            SystemSpeechRecognizerSupport.errorMessageRes(SpeechRecognizer.ERROR_CLIENT)
+        )
         assertTrue(SystemSpeechRecognizerSupport.errorMessageRes(SpeechRecognizer.ERROR_CLIENT) != 0)
     }
 }
