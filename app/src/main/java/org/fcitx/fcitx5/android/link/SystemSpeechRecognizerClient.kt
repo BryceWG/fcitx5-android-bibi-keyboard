@@ -89,13 +89,6 @@ object SystemSpeechRecognizerClient {
         holding = false
         val token = gate.activeToken
         val service = serviceRef ?: return
-        runOnMain(service) {
-            if (!gate.isActive(token)) return@runOnMain
-            runCatching { recognizer?.stopListening() }.onFailure {
-                Log.w(TAG, "stopListening failed", it)
-                endSession(clearPartial = true, cancel = true)
-            }
-        }
         val timeout = Runnable {
             if (gate.isActive(token)) {
                 endSession(clearPartial = true, cancel = true)
@@ -103,6 +96,13 @@ object SystemSpeechRecognizerClient {
         }
         stopTimeout = timeout
         mainHandler.postDelayed(timeout, STOP_TIMEOUT_MS)
+        runOnMain(service) {
+            if (!gate.isActive(token)) return@runOnMain
+            runCatching { recognizer?.stopListening() }.onFailure {
+                Log.w(TAG, "stopListening failed", it)
+                endSession(clearPartial = true, cancel = true)
+            }
+        }
     }
 
     fun isHolding(): Boolean = holding
