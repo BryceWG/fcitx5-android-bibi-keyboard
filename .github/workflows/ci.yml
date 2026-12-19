@@ -54,11 +54,15 @@ jobs:
         run: |
           for u in \
             "https://maven.aliyun.com/repository/gradle-plugin/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.10/com.google.devtools.ksp.gradle.plugin-2.3.10.pom" \
+            "https://maven.aliyun.com/repository/gradle-plugin/com/google/devtools/ksp/symbol-processing-gradle-plugin/2.3.10/symbol-processing-gradle-plugin-2.3.10.pom" \
             "https://plugins.gradle.org/m2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.10/com.google.devtools.ksp.gradle.plugin-2.3.10.pom" \
-            "https://repo.maven.apache.org/maven2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.10/com.google.devtools.ksp.gradle.plugin-2.3.10.pom"; do
+            "https://repo.maven.apache.org/maven2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.10/com.google.devtools.ksp.gradle.plugin-2.3.10.pom" \
+            "https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/2.3.10/symbol-processing-gradle-plugin-2.3.10.pom"; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$u" || true)
             echo "$code $u"
           done
+          echo "--- Aliyun marker body (first 12 lines) ---"
+          curl -sS --max-time 20 "https://maven.aliyun.com/repository/gradle-plugin/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/2.3.10/com.google.devtools.ksp.gradle.plugin-2.3.10.pom" | head -n 12 || true
 
       - name: Validate release scripts
         run: python3 scripts/test_auto_release.py
