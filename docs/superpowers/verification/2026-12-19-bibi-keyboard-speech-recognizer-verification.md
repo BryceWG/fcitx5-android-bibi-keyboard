@@ -3,7 +3,7 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `748c434` (code + verification updates; docs commit follows)
+Head: `27e118d` (code + verification updates; docs commit follows)
 
 ## What was built
 
@@ -116,7 +116,7 @@ $env:SIGN_KEY_ALIAS='syncclipboard-test'
 .\gradlew.bat :app:assembleRelease --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (2m 32s, `lintVitalRelease` passed; rebuilt after review fixes).
+Result: `BUILD SUCCESSFUL` (2m 12s, `lintVitalRelease` passed; rebuilt after engine-reset fix).
 
 Note: root `assembleRelease` fails at `:lib:plugin-base:verifyReleaseResources`
 (missing generated `xml/plugin` and `raw/aboutlibraries`; aboutlibraries GitHub
@@ -127,18 +127,18 @@ build-graph/environment issue, not a change from this feature.
 ## Artifact
 
 - Source APK:
-  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-10-g748c434-arm64-v8a-release.apk`
+  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-12-g27e118d-arm64-v8a-release.apk`
 - Dist copy:
   `D:\Project\dist\Fcitx5-BibiKeyboard-0.1.3-2-test-arm64-v8a.apk`
-- Size: 45,996,329 bytes
-- SHA-256: `243FB219D5000516BF0C9A974A5A417FF43A09BE4CE2F4721E3777476EE04077`
-- Version: `0.1.3-2-10-g748c434` (versionCode 112), commit `748c4347543b238f643625b956ddc476dc6b329c`
+- Size: 45,996,475 bytes
+- SHA-256: `DEAF632D5C6FA50EBEB5F93B392C5611A603CB6F339044FE253F4360171A5E71`
+- Version: `0.1.3-2-12-g27e118d` (versionCode 112), commit `27e118d287c3434e1cdd68bacf08768ed6ffca02`
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
   (same as plugin test build).
 - `aapt2 dump badging`:
-  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-10-g748c434'`
+  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-12-g27e118d'`
   - `minSdkVersion 23`, `targetSdkVersion 36`
   - `RECORD_AUDIO`, `VIBRATE`, `POST_NOTIFICATIONS`, external asrkb permissions, `PLUGIN` permission
   - `native-code: 'arm64-v8a'`
