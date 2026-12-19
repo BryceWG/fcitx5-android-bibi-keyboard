@@ -25,7 +25,9 @@ object VoiceInputClient {
 
     fun startHoldSession(service: FcitxInputMethodService) {
         if (isHolding()) return
-        if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb) {
+        if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb &&
+            AsrkbSpeechClient.isVoiceSessionPending()
+        ) {
             AsrkbSpeechClient.cancelHoldSession()
             clearActive()
         }
@@ -84,10 +86,10 @@ object VoiceInputClient {
     }
 
     internal fun onStartInput(info: EditorInfo, restarting: Boolean) {
-        AsrkbSpeechClient.onStartInput(info, restarting)
+        val externalGenerationChanged = AsrkbSpeechClient.onStartInput(info, restarting)
         SystemSpeechRecognizerClient.onStartInput(info, restarting)
         if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb &&
-            !AsrkbSpeechClient.isHolding()
+            externalGenerationChanged
         ) {
             hideOverlay()
             clearActive()
@@ -128,8 +130,10 @@ object VoiceInputClient {
 
     private fun cancelFallbackExternalIfNeeded() {
         if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb) {
-            AsrkbSpeechClient.cancelHoldSession()
-            hideOverlay()
+            if (AsrkbSpeechClient.isVoiceSessionPending()) {
+                AsrkbSpeechClient.cancelHoldSession()
+                hideOverlay()
+            }
             clearActive()
         }
     }

@@ -571,10 +571,18 @@ internal object SystemSpeechRecognizerSupport {
     隐藏键盘后继续提交。
 - `AsrkbSpeechClient`：
   - 提取 `externalServiceComponents` 并提供 `isAvailable(context)`
-    （`getServiceInfo(...).exported`）。
+    （`getServiceInfo(...).exported && enabled`，applicationInfo 未禁用）。
   - 新增 `cancelHoldSession()`：取消会话、停止录音、解绑，不提交 final。
-  - `onServiceConnected` 增加 `!holding` 守卫，修复“停止/取消后迟到的
-    bind 回调仍启动录音”的竞态。
+  - 新增 `awaitingResult` / `isVoiceSessionPending()`：语音会话在录音、绑定、
+    等待 final 期间为 true；final 到达进入纠错观察时清为 false。fallback 外部
+    AIDL 只有在 `isVoiceSessionPending()` 为 true 时才会被取消，避免把已提交
+    final 后的纠错报告提前 cancel 掉。
+  - `onStartInput` 返回“editor generation 是否变化”；fallback 外部 AIDL 只在
+    真正切输入框时清 fallback 状态，同输入框 `restartInput` 不清。
+  - `onServiceConnected` 用 `connectionGeneration` 校验连接身份：旧连接迟到回调
+    只解绑旧连接，不碰新会话；当前连接在 `!holding` 时 `unbind()`。
+  - 绑定/启动失败路径调用 `onDone` 隐藏覆盖层，避免 fallback 外部失败后覆盖层
+    残留。
 - 默认引擎改为 `SystemSpeechRecognizer`；显示标签改为
   「BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi）」。
 - 新增 `voice_input_fallback_to_system` / `voice_input_fallback_to_external` /

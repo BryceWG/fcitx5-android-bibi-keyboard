@@ -29,6 +29,12 @@ Head: `d759b0a` (BiBi RecognitionService targeting + fallback optimization; docs
   `AsrkbSpeechClient.cancelHoldSession()`; external AIDL selected directly keeps its
   old behavior. `AsrkbSpeechClient.onServiceConnected` now ignores late binds after
   the session was cancelled/stopped.
+- Cancellation is gated on `AsrkbSpeechClient.isVoiceSessionPending()` (recording/
+  binding/awaiting final); post-final correction observation is not cancelled before
+  the external hooks dispatch reports. `onStartInput` returns whether the editor
+  generation changed, so same-field `restartInput` does not clear fallback state.
+  A `connectionGeneration` check prevents a stale `onServiceConnected` from touching
+  a newer session, and external bind/start failures now hide the overlay via `onDone`.
 - Added `SpeechSessionGate` (session token) and `SystemSpeechRecognizerSupport`
   (RMS-to-amplitude and error-code mapping) with JVM tests.
 - Added `android.speech.RecognitionService` to AndroidManifest `<queries>`.
