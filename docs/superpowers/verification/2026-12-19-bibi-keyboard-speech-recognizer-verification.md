@@ -3,7 +3,7 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `89c877e` (BiBi RecognitionService targeting + fallback optimization + fallback-state fixes; docs commit follows)
+Head: `31882a77` (feature branch rebased onto fork master with VERSION 0.2.0; release commit/tag follows)
 
 ## What was built
 
@@ -142,8 +142,8 @@ $env:SIGN_KEY_ALIAS='syncclipboard-test'
 .\gradlew.bat :app:assembleRelease --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (2m 15s, `lintVitalRelease` passed; rebuilt after
-fallback-state/connection-generation fixes).
+Result: `BUILD SUCCESSFUL` (3m 29s, `lintVitalRelease` passed; rebuilt on the
+rebased feature branch with `VERSION=0.2.0`, so the APK reports `versionName=0.2.0`).
 
 Note: root `assembleRelease` fails at `:lib:plugin-base:verifyReleaseResources`
 (missing generated `xml/plugin` and `raw/aboutlibraries`; aboutlibraries GitHub
@@ -154,18 +154,21 @@ build-graph/environment issue, not a change from this feature.
 ## Artifact
 
 - Source APK:
-  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-16-g89c877e-arm64-v8a-release.apk`
+  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.2.0-arm64-v8a-release.apk`
 - Dist copy:
-  `D:\Project\dist\Fcitx5-BibiKeyboard-0.1.3-2-test-arm64-v8a.apk`
-- Size: 46,001,427 bytes
-- SHA-256: `2733A5C38E5EE81F42BB3B039BCE64F94385C3F170BF21C08294B20D7CC7DB83`
-- Version: `0.1.3-2-16-g89c877e` (versionCode 112), commit `89c877e8ca9d8690c2d6f8f6489b84cb2f1401e9`
+  `D:\Project\dist\Fcitx5-BibiKeyboard-0.2.0-test-arm64-v8a.apk`
+- Size: 46,001,506 bytes
+- SHA-256: `60F096AB9A3696C1CD9D2CA9EAF30D574BE5FDDE852DBFFEC68038BB66B58BF9`
+- Version: `0.2.0` (versionCode 112), commit `31882a77902b5842d98413be4c3527a420c797cc`
+- GitHub Release: `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.2.0`
+  (CI rebuilds the same version; the release asset's size/hash is recorded in
+  `dist/README.txt` after the workflow completes).
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
   (same as plugin test build).
 - `aapt2 dump badging`:
-  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-16-g89c877e'`
+  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.2.0'`
   - `minSdkVersion 23`, `targetSdkVersion 36`
   - `RECORD_AUDIO`, `VIBRATE`, `POST_NOTIFICATIONS`, external asrkb permissions, `PLUGIN` permission
   - `native-code: 'arm64-v8a'`
@@ -218,6 +221,20 @@ build-graph/environment issue, not a change from this feature.
   share the test certificate SHA-256 above.
 - Conclusion: package, permission, and signature match. **Actual binder
   connection and SyncClipboard sync were not exercised on a device.**
+
+## Repository, CI and release
+
+- Fork: `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard` (`origin`),
+  upstream remote: `https://github.com/BryceWG/fcitx5-android-bibi-keyboard`.
+- Repository baseline PR #1 (merged): `VERSION`, `CHANGELOG.md`,
+  `scripts/auto_release.py` + tests, PR title validation, unit-test CI,
+  auto-release workflow, upstream-sync workflow, management docs.
+- Feature PR #2: SpeechRecognizer engine + BiBi RecognitionService targeting +
+  fallback routing; merge triggers Auto Release `v0.2.0` (signed arm64-v8a APK,
+  GitHub Release, `docs/releases/v0.2.0.md`, `CHANGELOG.md`).
+- Main CI runs relevant unit suites (excluding the pre-existing
+  `ThemeSerializationTest.version2` baseline failure); release workflow signs
+  with the same test certificate via `SIGN_KEY_*` repository secrets.
 
 ## Not yet verified on device
 
