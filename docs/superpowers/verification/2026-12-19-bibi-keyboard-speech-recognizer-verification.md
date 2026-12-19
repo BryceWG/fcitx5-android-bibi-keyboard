@@ -3,7 +3,7 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `d759b0a` (BiBi RecognitionService targeting + fallback optimization; docs commit follows)
+Head: `89c877e` (BiBi RecognitionService targeting + fallback optimization + fallback-state fixes; docs commit follows)
 
 ## What was built
 
@@ -142,8 +142,8 @@ $env:SIGN_KEY_ALIAS='syncclipboard-test'
 .\gradlew.bat :app:assembleRelease --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (2m 36s, `lintVitalRelease` passed; rebuilt after BiBi
-RecognitionService targeting + fallback optimization).
+Result: `BUILD SUCCESSFUL` (2m 15s, `lintVitalRelease` passed; rebuilt after
+fallback-state/connection-generation fixes).
 
 Note: root `assembleRelease` fails at `:lib:plugin-base:verifyReleaseResources`
 (missing generated `xml/plugin` and `raw/aboutlibraries`; aboutlibraries GitHub
@@ -154,18 +154,18 @@ build-graph/environment issue, not a change from this feature.
 ## Artifact
 
 - Source APK:
-  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-14-gd759b0a-arm64-v8a-release.apk`
+  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-16-g89c877e-arm64-v8a-release.apk`
 - Dist copy:
   `D:\Project\dist\Fcitx5-BibiKeyboard-0.1.3-2-test-arm64-v8a.apk`
-- Size: 46,001,223 bytes
-- SHA-256: `63B0D99C4E2EB529AC15A9553B15B5B0DBAD04362A099B2E6E0005DABAF1C383`
-- Version: `0.1.3-2-14-gd759b0a` (versionCode 112), commit `d759b0ad1ce0ae6d3c57fc8d449f3a376c8441dd`
+- Size: 46,001,427 bytes
+- SHA-256: `2733A5C38E5EE81F42BB3B039BCE64F94385C3F170BF21C08294B20D7CC7DB83`
+- Version: `0.1.3-2-16-g89c877e` (versionCode 112), commit `89c877e8ca9d8690c2d6f8f6489b84cb2f1401e9`
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
   (same as plugin test build).
 - `aapt2 dump badging`:
-  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-14-gd759b0a'`
+  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-16-g89c877e'`
   - `minSdkVersion 23`, `targetSdkVersion 36`
   - `RECORD_AUDIO`, `VIBRATE`, `POST_NOTIFICATIONS`, external asrkb permissions, `PLUGIN` permission
   - `native-code: 'arm64-v8a'`
