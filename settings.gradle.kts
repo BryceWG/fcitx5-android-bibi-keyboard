@@ -2,11 +2,11 @@ pluginManagement {
     includeBuild("build-logic")
     repositories {
         if (System.getenv("CI") != null) {
-            // GitHub Actions: Google's official repo first (Aliyun's google mirror
-            // intermittently returns 502), then Aliyun mirrors for Maven Central and
-            // plugin markers to avoid Maven Central 429 rate limits.
+            // GitHub Actions: Google's official repo first, then Google's GCS mirror
+            // of Maven Central and Aliyun's gradle-plugin mirror to avoid the
+            // Maven Central 429 rate limit that GitHub runners hit.
             google()
-            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
             maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
             gradlePluginPortal()
             mavenCentral()
@@ -29,7 +29,7 @@ dependencyResolutionManagement {
     repositories {
         if (System.getenv("CI") != null) {
             google()
-            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
             maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
             mavenCentral()
         } else {

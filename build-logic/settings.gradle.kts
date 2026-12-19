@@ -1,10 +1,10 @@
 pluginManagement {
     repositories {
         if (System.getenv("CI") != null) {
-            // GitHub Actions: official Google repo first; Aliyun mirrors for Maven
-            // Central/plugin markers to avoid 429 rate limits.
+            // GitHub Actions: official Google repo first; GCS Maven Central mirror
+            // and Aliyun plugin mirror to avoid Maven Central 429 rate limits.
             google()
-            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
             maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
             gradlePluginPortal()
             mavenCentral()
@@ -25,7 +25,7 @@ dependencyResolutionManagement {
     repositories {
         if (System.getenv("CI") != null) {
             google()
-            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
             maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
             mavenCentral()
         } else {
