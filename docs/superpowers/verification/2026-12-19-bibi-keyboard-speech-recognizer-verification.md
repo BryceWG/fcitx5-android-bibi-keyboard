@@ -3,7 +3,7 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `31882a77` (feature branch rebased onto fork master with VERSION 0.2.0; release commit/tag follows)
+Head: `512a5a4c` (`chore(release): v0.2.0`; release asset recorded below; this docs PR follows)
 
 ## What was built
 
@@ -155,14 +155,17 @@ build-graph/environment issue, not a change from this feature.
 
 - Source APK:
   `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.2.0-arm64-v8a-release.apk`
+  (local dev build: 46,001,506 bytes, SHA-256
+  `60F096AB9A3696C1CD9D2CA9EAF30D574BE5FDDE852DBFFEC68038BB66B58BF9`)
 - Dist copy:
   `D:\Project\dist\Fcitx5-BibiKeyboard-0.2.0-test-arm64-v8a.apk`
-- Size: 46,001,506 bytes
-- SHA-256: `60F096AB9A3696C1CD9D2CA9EAF30D574BE5FDDE852DBFFEC68038BB66B58BF9`
-- Version: `0.2.0` (versionCode 112), commit `31882a77902b5842d98413be4c3527a420c797cc`
+- Release asset size: 45,999,066 bytes
+- Release asset SHA-256: `5C3A54881CF297E056B1ADF7B74A733432C208F2E4405233BB03EB16DE4C6534`
+- Version: `0.2.0` (versionCode 112), release commit
+  `512a5a4cd4a6eff567b8bac036fae3cf7c458f48`; release APK was built by CI and
+  downloaded into `dist/`.
 - GitHub Release: `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.2.0`
-  (CI rebuilds the same version; the release asset's size/hash is recorded in
-  `dist/README.txt` after the workflow completes).
+  (asset `Fcitx5-BibiKeyboard-0.2.0-test-arm64-v8a.apk`).
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
@@ -226,12 +229,16 @@ build-graph/environment issue, not a change from this feature.
 
 - Fork: `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard` (`origin`),
   upstream remote: `https://github.com/BryceWG/fcitx5-android-bibi-keyboard`.
-- Repository baseline PR #1 (merged): `VERSION`, `CHANGELOG.md`,
+- Repository baseline PR #1 (merged as `237cce05`): `VERSION`, `CHANGELOG.md`,
   `scripts/auto_release.py` + tests, PR title validation, unit-test CI,
   auto-release workflow, upstream-sync workflow, management docs.
-- Feature PR #2: SpeechRecognizer engine + BiBi RecognitionService targeting +
-  fallback routing; merge triggers Auto Release `v0.2.0` (signed arm64-v8a APK,
-  GitHub Release, `docs/releases/v0.2.0.md`, `CHANGELOG.md`).
+- Feature PR #2 (merged as `59afbb84`): SpeechRecognizer engine + BiBi
+  RecognitionService targeting + fallback routing; merge triggered Auto Release
+  `v0.2.0` (signed arm64-v8a APK, GitHub Release, `docs/releases/v0.2.0.md`,
+  `CHANGELOG.md`, release commit `512a5a4c`).
+- Plugin fork: baseline PR #1 and feature PR #2 merged; Auto Release produced
+  `v0.1.4` with `Fcitx5-SyncClipboard-0.1.4-test.apk` (5,502,859 bytes,
+  SHA-256 `20585DA91AC1B007F663787B1F367B75D12F750ECF1AEB8F74DD55429A13850F`).
 - Main CI runs relevant unit suites (excluding the pre-existing
   `ThemeSerializationTest.version2` baseline failure); release workflow signs
   with the same test certificate via `SIGN_KEY_*` repository secrets.
