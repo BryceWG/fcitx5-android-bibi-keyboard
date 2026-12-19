@@ -608,6 +608,30 @@ internal object SystemSpeechRecognizerSupport {
 - [ ] 不装 BiBi 时，确认回退系统默认识别服务。
 - [ ] 都不装/不可用时，确认无引擎 Toast 且不请求麦克风。
 - [ ] 回退外部 AIDL 后按回车/隐藏键盘，确认不会留下录音或迟到上屏。
+
+## 13. 0.2.1 修正：SpeechRecognizer 复用，避免 BiBi 二次 bind 卡死
+
+真机（BiBi 4.7.1 OSS）复现：第一次语音正常，之后每次按空格都只有浮层、
+无波形、无麦克风隐私提示、无结果。日志显示客户端每次都执行了
+`Targeting BiBi RecognitionService`，第二次没有再触发 `bindService`，也没有
+任何 `onReadyForSpeech`/`onError`；只读 `dumpsys activity services` 显示
+`AsrRecognitionService` 记录停在 `executeNesting=2`、`binder=null`、
+`requested=true received=false` 超过 11 分钟。结论：上一版每次会话结束都
+`SpeechRecognizer.destroy()`，下一按重新 bind；BiBi 4.7.1 的 RecognitionService
+在第二次 bind 时服务创建/onBind 未返回，系统永远收不到 binder。与签名无关，
+也不是 AIDL 开关。
+
+修正：
+
+- `SystemSpeechRecognizerClient` 跨会话保留一个 `SpeechRecognizer`；目标
+  （BiBi 组件或系统默认）与 IME service 未变时复用，只 `setRecognitionListener`
+  + `startListening`，不重复 bind。仅在目标变化、IME 销毁、创建/启动异常时
+  `destroy()`。
+- 新增 6 秒 ready watchdog：无 `onReadyForSpeech`/`onBeginningOfSpeech` 时取消
+  本次会话并提示 `speech_engine_start_failed`，避免静默卡住。
+- 新增 `Reusing SpeechRecognizer for ...` 日志。
+- 证据与验证见
+  `docs/superpowers/verification/2026-12-19-speech-recognizer-rebind-hang.md`。
 - 开始语音前先 `service.finishComposing()` 提交已有 Fcitx 预编辑；final 提交时不再
   调用 `service.finishComposing()`，只用 `commitText` 替换直接写入的 partial。
 - 开始语音时同时 `postFcitxJob { reset() }` 重置 Fcitx 引擎，保证无 partial/错误/
