@@ -1,0 +1,8 @@
+{
+  "repository": "Iksutuy/fcitx5-android-bibi-keyboard",
+  "versionFile": "VERSION",
+  "changelogFile": "CHANGELOG.md",
+  "releasesDir": "docs/releases",
+  "buildFile": null,
+  "tagPrefix": "v"
+}
