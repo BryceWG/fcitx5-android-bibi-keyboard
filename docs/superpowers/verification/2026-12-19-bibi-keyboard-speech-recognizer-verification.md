@@ -3,7 +3,7 @@
 Branch: `feat/system-speech-recognizer`
 Repo: `D:\Project\fcitx5-android-bibi-keyboard`
 Base: `df8e032` (tag `0.1.3-2`, `BryceWG/fcitx5-android-bibi-keyboard`)
-Head: `5c22ce0` (plus docs commit)
+Head: `748c434` (code + verification updates; docs commit follows)
 
 ## What was built
 
@@ -115,7 +115,7 @@ $env:SIGN_KEY_ALIAS='syncclipboard-test'
 .\gradlew.bat :app:assembleRelease --no-daemon --console=plain
 ```
 
-Result: `BUILD SUCCESSFUL` (2m 44s, `lintVitalRelease` passed).
+Result: `BUILD SUCCESSFUL` (2m 32s, `lintVitalRelease` passed; rebuilt after review fixes).
 
 Note: root `assembleRelease` fails at `:lib:plugin-base:verifyReleaseResources`
 (missing generated `xml/plugin` and `raw/aboutlibraries`; aboutlibraries GitHub
@@ -126,18 +126,18 @@ build-graph/environment issue, not a change from this feature.
 ## Artifact
 
 - Source APK:
-  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-7-g5c22ce0-arm64-v8a-release.apk`
+  `app/build/outputs/apk/release/org.fcitx.fcitx5.android-0.1.3-2-10-g748c434-arm64-v8a-release.apk`
 - Dist copy:
   `D:\Project\dist\Fcitx5-BibiKeyboard-0.1.3-2-test-arm64-v8a.apk`
-- Size: 45,996,285 bytes
-- SHA-256: `EA4491A716BB16D98E4D283405E40B016CDC764BB626D569B356704A16565980`
-- Version: `0.1.3-2-7-g5c22ce0` (versionCode 112), commit `5c22ce07c95b4d616342ea8ec90cb2cbb2a3dd59`
+- Size: 45,996,329 bytes
+- SHA-256: `243FB219D5000516BF0C9A974A5A417FF43A09BE4CE2F4721E3777476EE04077`
+- Version: `0.1.3-2-10-g748c434` (versionCode 112), commit `748c4347543b238f643625b956ddc476dc6b329c`
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
   (same as plugin test build).
 - `aapt2 dump badging`:
-  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-7-g5c22ce0'`
+  - `package: name='org.fcitx.fcitx5.android' versionCode='112' versionName='0.1.3-2-10-g748c434'`
   - `minSdkVersion 23`, `targetSdkVersion 36`
   - `RECORD_AUDIO`, `VIBRATE`, `POST_NOTIFICATIONS`, external asrkb permissions, `PLUGIN` permission
   - `native-code: 'arm64-v8a'`
