@@ -1,9 +1,14 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        // Aliyun mirrors are a local-workaround for networks where Maven Central
+        // returns 403. GitHub Actions can reach the canonical repositories, and
+        // Aliyun intermittently returns 502 there, so only use mirrors locally.
+        if (System.getenv("CI") == null) {
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        }
         gradlePluginPortal()
         google()
         mavenCentral()
@@ -14,8 +19,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        if (System.getenv("CI") == null) {
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+        }
         google()
         mavenCentral()
     }
