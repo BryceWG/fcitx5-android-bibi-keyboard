@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Compute and apply the next semantic version for this repository.
+
+The repository keeps its release metadata in tracked files:
+  - VERSION: current release version (X.Y.Z)
+  - CHANGELOG.md: Keep a Changelog style history
+  - docs/releases/vX.Y.Z.md: per-release notes used as the GitHub Release body
+
+Version rules (conventional commits, commits since the last release tag):
+  - `feat:` or `feat(scope):` -> minor bump
+  - `fix:` / `perf:` -> patch bump
+  - `BREAKING CHANGE:` in the body or `<type>!:` -> major bump
+    (while major is 0, a breaking change bumps minor, per SemVer 0.x practice)
+  - other types (`docs`, `chore`, `ci`, `test`, `refactor`, `build`) do not
+    trigger a release by themselves.
+
+The script is intentionally dependency-free and is shared by both the
+BibiKeyboard fork and the SyncClipboard plugin. CI runs it on every push to
+master; a conventional commit in a merged PR advances the version and creates
+a tag/release, while docs/CI-only changes leave the version untouched.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_FILE = "release-config.json"
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+CONVENTIONAL_RE = re.compile(r"^([A-Za-z]+)(?:\(([^)]*)\))?(!)?:\s*(.+)$")
+
+# type -> heading in changelog/release notes
+TYPE_GROUPS = [
+    ("feat", "Added"),
+    ("fix", "Fixed"),
+    ("perf", "Performance"),
+    ("refactor", "Changed"),
+    ("docs", "Documentation"),
+    ("build", "Build"),
+    ("ci", "CI"),
+    ("test", "Tests"),
+    ("chore", "Maintenance"),
+]
+OTHER_HEADING = "Other"
+
+
+def load_config() -> dict:
+    with open(ROOT / CONFIG_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def run_git(*args: str, check: bool = True) -> str:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if check and result.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def parse_semver(text: str) -> tuple[int, int, int]:
+    match = SEMVER_RE.match(text.strip().lstrip("v"))
+    if not match:
+        raise ValueError(f"not a semantic version: {text!r}")
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+def version_code(version: str) -> int:
+    """Monotonic Android versionCode.
+
+    0.1.z -> 100000 + z (keeps existing 0.1.3 -> 100003 and 0.1.4 -> 100004),
+    0.y.z (y >= 1) -> 100000 + (y - 1) * 1000 + z, and
+    1.y.z -> 1000000 + y * 1000 + z. Monotonic for all 0.y.z with y >= 1.
+    """
+    major, minor, patch = parse_semver(version)
+    if major == 0:
+        return 100000 + max(minor - 1, 0) * 1000 + patch
+    return major * 1_000_000 + minor * 1000 + patch
+
+
+def parse_commits(raw: str) -> list[dict]:
+    commits: list[dict] = []
+    for record in raw.split("\x1e"):
+        record = record.strip("\n")
+        if not record:
+            continue
+        parts = record.split("\x1f")
+        full_hash = parts[0].strip()
+        subject = parts[1].strip() if len(parts) > 1 else ""
+        body = parts[2].strip() if len(parts) > 2 else ""
+        if not full_hash or not subject:
+            continue
+        commits.append(
+            {"hash": full_hash, "subject": subject, "body": body}
+        )
+    return commits
+
+
+def commit_type(subject: str) -> tuple[str | None, str | None, bool, str]:
+    """Return (type, scope, breaking_bang, description)."""
+    match = CONVENTIONAL_RE.match(subject.strip())
+    if not match:
+        return None, None, False, subject.strip()
+    return (
+        match.group(1).lower(),
+        match.group(2),
+        bool(match.group(3)),
+        match.group(4).strip(),
+    )
+
+
+def is_release_commit(subject: str) -> bool:
+    lowered = subject.strip().lower()
+    return lowered.startswith("chore(release):") or lowered.startswith("chore: release")
+
+
+def compute_bump(commits: list[dict]) -> int:
+    """0 = none, 1 = patch, 2 = minor, 3 = major."""
+    level = 0
+    for commit in commits:
+        subject = commit["subject"].strip()
+        if is_release_commit(subject):
+            continue
+        ctype, _scope, bang, _desc = commit_type(subject)
+        body = commit.get("body", "") or ""
+        breaking = bang or "BREAKING CHANGE:" in body or "BREAKING-CHANGE:" in body
+        if breaking:
+            level = max(level, 3)
+        elif ctype == "feat":
+            level = max(level, 2)
+        elif ctype in ("fix", "perf"):
+            level = max(level, 1)
+    return level
+
+
+def apply_bump(version: str, level: int) -> str:
+    major, minor, patch = parse_semver(version)
+    if level == 3:
+        if major == 0:
+            return f"0.{minor + 1}.0"
+        return f"{major + 1}.0.0"
+    if level == 2:
+        return f"{major}.{minor + 1}.0"
+    if level == 1:
+        return f"{major}.{minor}.{patch + 1}"
+    return f"{major}.{minor}.{patch}"
+
+
+def merged_release_tags(prefix: str = "v") -> list[str]:
+    out = run_git("tag", "--merged", "HEAD", "--list", f"{prefix}*", check=False)
+    tags = []
+    for line in out.splitlines():
+        tag = line.strip()
+        if not tag.startswith(prefix):
+            continue
+        try:
+            parse_semver(tag[len(prefix):])
+        except ValueError:
+            continue
+        tags.append(tag)
+    return tags
+
+
+def latest_release_tag(prefix: str = "v") -> str | None:
+    tags = merged_release_tags(prefix)
+    if not tags:
+        return None
+    return max(tags, key=lambda t: parse_semver(t[len(prefix):]))
+
+
+def nearest_tag() -> str | None:
+    out = run_git("describe", "--tags", "--abbrev=0", check=False)
+    return out.strip() or None
+
+
+def commits_since(base_tag: str | None) -> list[dict]:
+    revision = f"{base_tag}..HEAD" if base_tag else "HEAD"
+    raw = run_git("log", revision, "--no-merges", "--format=%H%x1f%s%x1f%b%x1e", check=False)
+    commits = parse_commits(raw)
+    return [c for c in commits if not is_release_commit(c["subject"])]
+
+
+def strip_prefix(subject: str) -> str:
+    _type, _scope, _bang, desc = commit_type(subject)
+    return desc or subject.strip()
+
+
+def group_commits(commits: list[dict], repo: str) -> list[tuple[str, list[str]]]:
+    grouped: dict[str, list[str]] = {heading: [] for _, heading in TYPE_GROUPS}
+    grouped[OTHER_HEADING] = []
+    seen_hash: set[str] = set()
+    for commit in commits:
+        if commit["hash"] in seen_hash:
+            continue
+        seen_hash.add(commit["hash"])
+        subject = commit["subject"].strip()
+        if is_release_commit(subject):
+            continue
+        ctype, _scope, _bang, _desc = commit_type(subject)
+        heading = dict(TYPE_GROUPS).get(ctype or "", OTHER_HEADING)
+        short = commit["hash"][:7]
+        line = f"- {strip_prefix(subject)} ([{short}](https://github.com/{repo}/commit/{commit['hash']}))"
+        grouped[heading].append(line)
+    order = [heading for _, heading in TYPE_GROUPS] + [OTHER_HEADING]
+    return [(heading, grouped[heading]) for heading in order if grouped[heading]]
+
+
+def render_release_notes(
+    version: str,
+    date: str,
+    groups: list[tuple[str, list[str]]],
+    repo: str,
+) -> str:
+    lines = [f"# v{version} — {date}", "", f"Repository: [{repo}](https://github.com/{repo})", ""]
+    if not groups:
+        lines.append("No user-facing changes were recorded for this release.")
+        lines.append("")
+    for heading, items in groups:
+        lines.append(f"## {heading}")
+        lines.extend(items)
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_changelog_section(version: str, date: str, groups: list[tuple[str, list[str]]]) -> str:
+    lines = [f"## [{version}] - {date}", ""]
+    if not groups:
+        lines.append("- No user-facing changes.")
+        lines.append("")
+    for heading, items in groups:
+        lines.append(f"### {heading}")
+        lines.extend(items)
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def insert_changelog(text: str, section: str, version: str) -> str:
+    # Replace an existing section for this version (idempotent re-runs).
+    existing = re.compile(
+        rf"^## \[{re.escape(version)}\][^\n]*\n.*?(?=^## \[|\Z)",
+        re.MULTILINE | re.DOTALL,
+    )
+    text = existing.sub("", text).rstrip() + "\n"
+    marker = "## [Unreleased]"
+    idx = text.find(marker)
+    if idx >= 0:
+        line_end = text.find("\n", idx)
+        if line_end < 0:
+            return text.rstrip() + "\n\n" + section
+        return text[: line_end + 1].rstrip() + "\n\n" + section + "\n" + text[line_end + 1 :].lstrip("\n")
+    # No Unreleased marker: insert after the first heading block.
+    first_section = re.search(r"^## \[", text, re.MULTILINE)
+    if first_section:
+        return text[: first_section.start()].rstrip() + "\n\n" + section + "\n" + text[first_section.start() :].lstrip("\n")
+    return text.rstrip() + "\n\n" + section
+
+
+def update_plugin_build(text: str, version: str) -> str:
+    updated = re.sub(r"versionCode\s*=\s*\d+", f"versionCode = {version_code(version)}", text, count=1)
+    updated = re.sub(r'versionName\s*=\s*"[^"]+"', f'versionName = "{version}"', updated, count=1)
+    return updated
+
+
+def read_version(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+
+def set_github_output(**values: str) -> None:
+    target = os.environ.get("GITHUB_OUTPUT")
+    if not target:
+        return
+    with open(target, "a", encoding="utf-8") as f:
+        for key, value in values.items():
+            f.write(f"{key}={value}\n")
+
+
+def plan(config: dict, date: str) -> dict | None:
+    current = read_version(ROOT / config["versionFile"])
+    if current and not SEMVER_RE.match(current):
+        raise SystemExit(f"invalid {config['versionFile']} contents: {current!r}")
+    prefix = config.get("tagPrefix", "v")
+    repo = config["repository"]
+    release_tag = latest_release_tag(prefix)
+    if release_tag:
+        base_tag = release_tag
+        base_version = release_tag[len(prefix):]
+        commits = commits_since(base_tag)
+        bump = compute_bump(commits)
+        if bump == 0:
+            print(f"no release: no feat/fix/breaking commits since {base_tag}")
+            return None
+        computed = apply_bump(base_version, bump)
+        new_version = current if current and parse_semver(current) > parse_semver(computed) else computed
+        reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
+    else:
+        base_tag = nearest_tag()
+        commits = commits_since(base_tag)
+        bump = compute_bump(commits)
+        if bump == 0:
+            print(f"no release: no feat/fix/breaking commits since {base_tag or 'repository start'}")
+            return None
+        new_version = current
+        if not new_version:
+            raise SystemExit(
+                f"{config['versionFile']} is required for the first release (base tag: {base_tag or 'none'})"
+            )
+        reason = f"first release (base {base_tag or 'none'})"
+
+    release_version = new_version
+    groups = group_commits(commits, repo)
+    notes = render_release_notes(release_version, date, groups, repo)
+    section = render_changelog_section(release_version, date, groups)
+    return {
+        "version": release_version,
+        "tag": prefix + release_version,
+        "date": date,
+        "base_tag": base_tag,
+        "bump": bump,
+        "reason": reason,
+        "groups": groups,
+        "notes": notes,
+        "section": section,
+        "commits": commits,
+        "repo": repo,
+    }
+
+
+def apply_plan(config: dict, result: dict) -> None:
+    root = ROOT
+    (root / config["versionFile"]).write_text(result["version"] + "\n", encoding="utf-8")
+
+    changelog_path = root / config["changelogFile"]
+    old_changelog = changelog_path.read_text(encoding="utf-8") if changelog_path.is_file() else "# Changelog\n\n"
+    changelog_path.write_text(
+        insert_changelog(old_changelog, result["section"], result["version"]),
+        encoding="utf-8",
+    )
+
+    releases_dir = root / config.get("releasesDir", "docs/releases")
+    releases_dir.mkdir(parents=True, exist_ok=True)
+    (releases_dir / f"v{result['version']}.md").write_text(result["notes"], encoding="utf-8")
+
+    build_file = config.get("buildFile")
+    if build_file:
+        build_path = root / build_file
+        if not build_path.is_file():
+            raise SystemExit(f"configured buildFile does not exist: {build_file}")
+        build_path.write_text(
+            update_plugin_build(build_path.read_text(encoding="utf-8"), result["version"]),
+            encoding="utf-8",
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="print the plan without writing files")
+    args = parser.parse_args(argv)
+
+    config = load_config()
+    date = _dt.date.today().isoformat()
+    result = plan(config, date)
+    if result is None:
+        set_github_output(released="false")
+        return 0
+
+    print(
+        f"release {result['tag']} ({result['reason']}): "
+        f"{len(result['commits'])} commit(s), {len(result['groups'])} group(s)"
+    )
+    if args.dry_run:
+        print(result["notes"])
+        return 0
+
+    apply_plan(config, result)
+    set_github_output(
+        released="true",
+        version=result["version"],
+        tag=result["tag"],
+        bump=result["bump"],
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

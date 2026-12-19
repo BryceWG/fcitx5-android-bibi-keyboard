@@ -43,7 +43,11 @@ val Project.buildToolsVersion
 
 val Project.buildVersionName
     get() = ep("BUILD_VERSION_NAME", "buildVersionName") {
-        runCmd("git describe --tags --long --always", Versions.baseVersionName)
+        val versionFile = rootProject.file("VERSION")
+        val fromFile = if (versionFile.isFile) versionFile.readText().trim() else ""
+        fromFile.ifEmpty {
+            runCmd("git describe --tags --long --always", Versions.baseVersionName)
+        }
     }
 
 val Project.buildCommitHash
