@@ -91,6 +91,13 @@ permission, engine availability, or the IME signature.
 - `:app:testDebugUnitTest` relevant suites pass on the branch.
 - `:app:assembleRelease` with `BUILD_ABI=arm64-v8a` and the test signing key
   passes (local build `0.2.1`, same `VERSION` as the release).
+- PR #5 merged (`f72b1d59`); CI passed (`CI / pr-title`, `CI / test`); Auto
+  Release published `v0.2.1` (release commit `bcaec71c`):
+  - `Fcitx5-BibiKeyboard-0.2.1-test-arm64-v8a.apk` (45,999,245 bytes,
+    SHA-256 `042AB66EBEF89A71C699E98943C1D15D9FBA0C7C2FA1F4837A134C4188CEDEAD`)
+    downloaded to `dist/`.
+  - Local dev build before release: 46,001,687 bytes, SHA-256
+    `8CC5C2132844287E8260213316CD0864786C3B446EEF23FD88AC84C0BE6B917F`.
 - Device verification pending: user must install the 0.2.1 APK manually (no
   adb install without explicit consent), reboot once to clear the stuck BiBi
   service record, then run two consecutive voice sessions. Expected log lines:
