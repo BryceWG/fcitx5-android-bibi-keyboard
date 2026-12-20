@@ -35,6 +35,34 @@ class VoiceInputRoutingTest {
     }
 
     @Test
+    fun pendingPrimaryExternalBindIsCancelledOnlyWhenSwitchingToAnotherChosenEngine() {
+        val cases = listOf(
+            Triple<VoiceInputEngine?, Boolean, VoiceInputEngine?>(
+                VoiceInputEngine.ExternalAsrkb,
+                false,
+                VoiceInputEngine.SystemSpeechRecognizer
+            ) to true,
+            Triple(VoiceInputEngine.ExternalAsrkb, false, VoiceInputEngine.ExternalAsrkb) to false,
+            Triple(VoiceInputEngine.ExternalAsrkb, false, null) to false,
+            Triple(VoiceInputEngine.ExternalAsrkb, true, VoiceInputEngine.SystemSpeechRecognizer) to false,
+            Triple(VoiceInputEngine.SystemSpeechRecognizer, false, VoiceInputEngine.ExternalAsrkb) to false,
+            Triple(null, false, VoiceInputEngine.SystemSpeechRecognizer) to false
+        )
+
+        cases.forEach { (inputs, expected) ->
+            assertEquals(
+                "active=${inputs.first}, fallback=${inputs.second}, chosen=${inputs.third}",
+                expected,
+                VoiceInputRouting.shouldCancelPendingPrimaryExternalBind(
+                    inputs.first,
+                    inputs.second,
+                    inputs.third
+                )
+            )
+        }
+    }
+
+    @Test
     fun speechRecognizerSelectedAndAvailableKeepsExternalAsFallback() {
         val route = VoiceInputRouting.resolve(
             selected = VoiceInputEngine.SystemSpeechRecognizer,

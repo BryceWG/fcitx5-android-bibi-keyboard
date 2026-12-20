@@ -57,4 +57,93 @@ class AidlVoiceStartGateTest {
         assertFalse(AidlVoiceStartGate.isCurrentGeneration(7L, 8L))
         assertFalse(AidlVoiceStartGate.isCurrentGeneration(0L, 8L))
     }
+
+    @Test
+    fun callbackMustBelongToCurrentSessionAndEditorGeneration() {
+        val inputConnection = Any()
+        assertTrue(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 7,
+                activeSessionId = 7,
+                callbackEditorGeneration = 3L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 3L,
+                expectedInputConnection = inputConnection,
+                currentInputConnection = inputConnection
+            )
+        )
+        assertFalse(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 6,
+                activeSessionId = 7,
+                callbackEditorGeneration = 3L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 3L,
+                expectedInputConnection = inputConnection,
+                currentInputConnection = inputConnection
+            )
+        )
+        assertFalse(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 7,
+                activeSessionId = 7,
+                callbackEditorGeneration = 2L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 2L,
+                expectedInputConnection = inputConnection,
+                currentInputConnection = inputConnection
+            )
+        )
+        assertFalse(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 7,
+                activeSessionId = 7,
+                callbackEditorGeneration = 3L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 4L,
+                expectedInputConnection = inputConnection,
+                currentInputConnection = inputConnection
+            )
+        )
+        assertFalse(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 7,
+                activeSessionId = 7,
+                callbackEditorGeneration = 3L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 3L,
+                expectedInputConnection = inputConnection,
+                currentInputConnection = Any()
+            )
+        )
+        assertTrue(
+            AidlVoiceStartGate.isCurrentCallback(
+                callbackSessionId = 7,
+                activeSessionId = 7,
+                callbackEditorGeneration = 3L,
+                sessionEditorGeneration = 3L,
+                currentEditorGeneration = 3L,
+                expectedInputConnection = null,
+                currentInputConnection = null
+            )
+        )
+    }
+
+    @Test
+    fun voicePendingIncludesActiveSessionButNotPostFinalObservation() {
+        val cases = listOf(
+            Triple(false, false, false),
+            Triple(false, true, true),
+            Triple(true, false, true),
+            Triple(true, true, true)
+        )
+
+        cases.forEach { (holding, awaitingResult, expected) ->
+            assertEquals(
+                "holding=$holding, awaitingResult=$awaitingResult",
+                expected,
+                AidlVoiceStartGate.isVoiceSessionPending(holding, awaitingResult)
+            )
+        }
+    }
 }

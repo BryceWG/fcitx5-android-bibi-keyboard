@@ -9,4 +9,20 @@ internal object AidlVoiceStartGate {
         !remoteConnected || sessionId <= 0
 
     fun isCurrentGeneration(expected: Long, actual: Long): Boolean = expected == actual
+
+    fun isCurrentCallback(
+        callbackSessionId: Int,
+        activeSessionId: Int,
+        callbackEditorGeneration: Long,
+        sessionEditorGeneration: Long,
+        currentEditorGeneration: Long,
+        expectedInputConnection: Any?,
+        currentInputConnection: Any?
+    ): Boolean = callbackSessionId > 0 && callbackSessionId == activeSessionId &&
+        callbackEditorGeneration == sessionEditorGeneration &&
+        callbackEditorGeneration == currentEditorGeneration &&
+        expectedInputConnection === currentInputConnection
+
+    fun isVoiceSessionPending(holding: Boolean, awaitingResult: Boolean): Boolean =
+        holding || awaitingResult
 }

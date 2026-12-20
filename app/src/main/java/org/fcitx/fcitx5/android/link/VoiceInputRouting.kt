@@ -23,6 +23,13 @@ internal object VoiceInputRouting {
         null -> externalHolding || systemHolding
     }
 
+    fun shouldCancelPendingPrimaryExternalBind(
+        activeEngine: VoiceInputEngine?,
+        activeFallback: Boolean,
+        chosenEngine: VoiceInputEngine?
+    ): Boolean = activeEngine == VoiceInputEngine.ExternalAsrkb &&
+        !activeFallback && chosenEngine != null && chosenEngine != VoiceInputEngine.ExternalAsrkb
+
     fun resolve(
         selected: VoiceInputEngine,
         recognizerAvailable: Boolean,

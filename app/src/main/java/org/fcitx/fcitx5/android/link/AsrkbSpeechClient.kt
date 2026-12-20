@@ -115,6 +115,8 @@ object AsrkbSpeechClient {
                 try {
                     val b = binder ?: throw IllegalStateException("no binder")
                     remote = b
+                    val callbackEditorGeneration = sessionEditorGeneration
+                    val callbackInputConnection = service.currentInputConnection
                     // 准备回调 Binder：仅处理 onFinal，其余忽略
                     val cbBinder = object : Binder() {
                         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -128,8 +130,29 @@ object AsrkbSpeechClient {
                                     }
                                     CB_onPartial -> {
                                         data.enforceInterface(DESCRIPTOR_CB)
-                                        val _sid = data.readInt(); val text = data.readString() ?: ""
+                                        val callbackSessionId = data.readInt()
+                                        val text = data.readString() ?: ""
+                                        if (!isCurrentSpeechCallback(
+                                                service,
+                                                b,
+                                                generation,
+                                                callbackSessionId,
+                                                callbackEditorGeneration,
+                                                callbackInputConnection
+                                            )
+                                        ) {
+                                            reply?.writeNoException(); return true
+                                        }
                                         service.lifecycleScope.launch {
+                                            if (!isCurrentSpeechCallback(
+                                                    service,
+                                                    b,
+                                                    generation,
+                                                    callbackSessionId,
+                                                    callbackEditorGeneration,
+                                                    callbackInputConnection
+                                                )
+                                            ) return@launch
                                             service.currentInputConnection?.setComposingText(text, 1)
                                         }
                                         reply?.writeNoException(); true
@@ -138,7 +161,27 @@ object AsrkbSpeechClient {
                                         data.enforceInterface(DESCRIPTOR_CB)
                                         val callbackSessionId = data.readInt()
                                         val text = data.readString() ?: ""
+                                        if (!isCurrentSpeechCallback(
+                                                service,
+                                                b,
+                                                generation,
+                                                callbackSessionId,
+                                                callbackEditorGeneration,
+                                                callbackInputConnection
+                                            )
+                                        ) {
+                                            reply?.writeNoException(); return true
+                                        }
                                         service.lifecycleScope.launch {
+                                            if (!isCurrentSpeechCallback(
+                                                    service,
+                                                    b,
+                                                    generation,
+                                                    callbackSessionId,
+                                                    callbackEditorGeneration,
+                                                    callbackInputConnection
+                                                )
+                                            ) return@launch
                                             service.finishComposing()
                                             service.commitText(text)
                                             startCorrectionObservation(service, callbackSessionId, text)
@@ -302,7 +345,7 @@ object AsrkbSpeechClient {
      * its final result. False during post-final correction observation (holding is
      * already false and awaitingResult was cleared when the final arrived).
      */
-    fun isVoiceSessionPending(): Boolean = holding || awaitingResult
+    fun isVoiceSessionPending(): Boolean = AidlVoiceStartGate.isVoiceSessionPending(holding, awaitingResult)
 
     fun isHolding(): Boolean = holding
 
@@ -414,6 +457,25 @@ object AsrkbSpeechClient {
      * Route switching uses this without disturbing an established session.
      */
     internal fun cancelPendingBindIfAny(): Boolean = cancelPendingBinding()
+
+    private fun isCurrentSpeechCallback(
+        service: FcitxInputMethodService,
+        expectedRemote: IBinder,
+        expectedConnectionGeneration: Long,
+        callbackSessionId: Int,
+        callbackEditorGeneration: Long,
+        callbackInputConnection: InputConnection?
+    ): Boolean =
+        AidlVoiceStartGate.isCurrentCallback(
+            callbackSessionId = callbackSessionId,
+            activeSessionId = sessionId,
+            callbackEditorGeneration = callbackEditorGeneration,
+            sessionEditorGeneration = sessionEditorGeneration,
+            currentEditorGeneration = editorGeneration.currentGeneration,
+            expectedInputConnection = callbackInputConnection,
+            currentInputConnection = service.currentInputConnection
+        ) && AidlVoiceStartGate.isCurrentGeneration(expectedConnectionGeneration, connectionGeneration) &&
+        ctxRef === service && remote === expectedRemote
 
     private fun prepareInputTarget(service: FcitxInputMethodService) {
         correctionReportingEnabled = false
@@ -586,7 +648,7 @@ object AsrkbSpeechClient {
 
     internal fun onInputViewHidden() {
         cancelPendingBinding()
-        if (holding || bound) {
+        if (isVoiceSessionPending()) {
             holding = false
             cancelSession()
             unbind()
