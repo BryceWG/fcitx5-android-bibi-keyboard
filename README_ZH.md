@@ -14,6 +14,8 @@
 
 范围与验证：0.3.0 的验证包括 65 个针对性的 JVM 测试（0 failures / 0 errors）、PR #8 的全部 CI 检查，以及仅由 CI 产出的 arm64-v8a APK（versionName 0.3.0、测试签名、全部 24 个原生库与 CI 0.2.2 相同）。请**不要**使用本地构建的 release APK：此前 0.2.2 在本地重新编译原生库后启动即崩溃，因此发布产物必须来自 CI。P2 加固中的设备时序/生命周期路径仍需在真机上手动验证；参见 [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md)、[CHANGELOG.md](CHANGELOG.md)、[PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8) 和 [PR #9](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/9)。
 
+上游同步：本 fork 现在同时跟踪官方 `fcitx5-android/fcitx5-android` 与 `BryceWG/fcitx5-android-bibi-keyboard`；当前审计、fork 定制不变量、冲突热点与合并流程见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。
+
 ## 下载
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)

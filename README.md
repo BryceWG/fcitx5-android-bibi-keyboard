@@ -14,6 +14,8 @@ This fork ([Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fci
 
 Scope and verification: 0.3.0 was validated with 65 focused JVM tests (0 failures/errors), all PR #8 CI checks, and the CI-only arm64-v8a APK (versionName 0.3.0, test signer, all 24 native libraries identical to CI 0.2.2). Do **not** use a local release APK: an earlier local native rebuild of 0.2.2 crashed at startup, so the release artifact must come from CI. Device timing/lifecycle paths of the P2 hardening still require manual verification; see [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md), [CHANGELOG.md](CHANGELOG.md), [PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8) and [PR #9](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/9).
 
+Upstream sync: this fork now tracks both official `fcitx5-android/fcitx5-android` and `BryceWG/fcitx5-android-bibi-keyboard`; the current audit, fork-only invariants, conflict hotspots and merge procedure are documented in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+
 ## Download
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
