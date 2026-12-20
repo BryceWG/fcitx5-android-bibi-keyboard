@@ -13,4 +13,36 @@ class SystemSpeechRecognizerClientPolicyTest {
         assertFalse(shouldDrainSpeechRecognizer(hadActiveSession = true, sameRecognizer = false, cancelInFlight = false))
         assertFalse(shouldDrainSpeechRecognizer(hadActiveSession = false, sameRecognizer = false, cancelInFlight = true))
     }
+
+    @Test
+    fun drainTerminalCanReleaseOnlyItsBoundPendingRequest() {
+        assertTrue(canReleaseSpeechDrainWaiter(
+            boundToken = 7L,
+            currentPendingToken = 7L,
+            boundRequestId = 12L,
+            currentRequestId = 12L,
+            hasPendingStart = true
+        ))
+        assertFalse(canReleaseSpeechDrainWaiter(
+            boundToken = 7L,
+            currentPendingToken = 8L,
+            boundRequestId = 12L,
+            currentRequestId = 13L,
+            hasPendingStart = true
+        ))
+        assertFalse(canReleaseSpeechDrainWaiter(
+            boundToken = 7L,
+            currentPendingToken = 7L,
+            boundRequestId = 12L,
+            currentRequestId = 13L,
+            hasPendingStart = true
+        ))
+        assertFalse(canReleaseSpeechDrainWaiter(
+            boundToken = 7L,
+            currentPendingToken = 7L,
+            boundRequestId = 12L,
+            currentRequestId = 12L,
+            hasPendingStart = false
+        ))
+    }
 }

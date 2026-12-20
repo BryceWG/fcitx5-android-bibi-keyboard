@@ -27,6 +27,15 @@ internal fun shouldDrainSpeechRecognizer(
     cancelInFlight: Boolean
 ): Boolean = sameRecognizer && (hadActiveSession || cancelInFlight)
 
+internal fun canReleaseSpeechDrainWaiter(
+    boundToken: Long,
+    currentPendingToken: Long,
+    boundRequestId: Long,
+    currentRequestId: Long,
+    hasPendingStart: Boolean
+): Boolean = hasPendingStart && boundToken != 0L &&
+    boundToken == currentPendingToken && boundRequestId == currentRequestId
+
 /**
  * Built-in Android SpeechRecognizer voice input, used when the user selects
  * [org.fcitx.fcitx5.android.input.keyboard.VoiceInputEngine.SystemSpeechRecognizer].
@@ -92,6 +101,9 @@ object SystemSpeechRecognizerClient {
     private var cancelDrainToken = 0L
     private var cancelDrainEpoch = 0L
     private var drainListenerInstalled = false
+    private var drainWaiterToken = 0L
+    private var drainWaiterRequestId = 0L
+    private var drainWaiterAbandoned = false
 
     internal fun isAidlFallbackRecommended(): Boolean = aidlFallbackRecommended
 
@@ -107,6 +119,11 @@ object SystemSpeechRecognizerClient {
 
     private fun startOnMain(service: FcitxInputMethodService) {
         if (holding) return
+        if (drainListenerInstalled && drainWaiterAbandoned) {
+            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+            toast(service, service.getString(R.string.speech_engine_start_failed))
+            return
+        }
 
         if (!hasMicPermission(service)) {
             endSession(clearPartial = true, cancel = true, notifyDone = false, keepRecognizer = true)
@@ -190,6 +207,11 @@ object SystemSpeechRecognizerClient {
             val timeout = Runnable {
                 if (startRequestId != requestId || pendingStartToken != token) return@Runnable
                 if (preemptGate.onTimeout(token)) {
+                    if (drainWaiterToken == token && drainWaiterRequestId == requestId) {
+                        drainWaiterToken = 0L
+                        drainWaiterRequestId = 0L
+                        drainWaiterAbandoned = true
+                    }
                     pendingStart = null
                     pendingStartToken = 0L
                     pendingStartService = null
@@ -209,6 +231,10 @@ object SystemSpeechRecognizerClient {
             pendingStartTarget = bibiTarget
             pendingStartTargetKey = targetKey
             terminalReleasedToken = 0L
+            if (drainListenerInstalled && drainWaiterToken == 0L && !drainWaiterAbandoned) {
+                drainWaiterToken = token
+                drainWaiterRequestId = requestId
+            }
             mainHandler.postDelayed(timeout, PREEMPT_SETTLE_MS)
             // The intermediate listener has no session content callbacks. Install
             // it before cancel() so even a fast terminal cannot hit the next user
@@ -266,13 +292,23 @@ object SystemSpeechRecognizerClient {
         cancelDrainToken = epoch
         cancelInFlightDrain = true
         drainListenerInstalled = true
+        drainWaiterToken = pendingStartToken
+        drainWaiterRequestId = if (pendingStartToken != 0L) startRequestId else 0L
+        drainWaiterAbandoned = false
         val listener = object : RecognitionListener {
             private fun terminal() {
                 mainHandler.post {
                     if (!drainListenerInstalled || cancelDrainToken != epoch) return@post
-                    val token = pendingStartToken
-                    val requestId = startRequestId
-                    if (token != 0L && pendingStart != null && preemptGate.onTerminal(token)) {
+                    val token = drainWaiterToken
+                    val requestId = drainWaiterRequestId
+                    if (canReleaseSpeechDrainWaiter(
+                            boundToken = token,
+                            currentPendingToken = pendingStartToken,
+                            boundRequestId = requestId,
+                            currentRequestId = startRequestId,
+                            hasPendingStart = pendingStart != null
+                        ) && preemptGate.onTerminal(token)
+                    ) {
                         val nextService = pendingStartService ?: service ?: return@post
                         val sameRecognizer = pendingStartSameRecognizer
                         val target = pendingStartTarget
@@ -280,6 +316,9 @@ object SystemSpeechRecognizerClient {
                         cancelDrainToken = 0L
                         cancelInFlightDrain = false
                         drainListenerInstalled = false
+                        drainWaiterToken = 0L
+                        drainWaiterRequestId = 0L
+                        drainWaiterAbandoned = false
                         terminalReleasedToken = token
                         startNow(nextService, token, requestId, sameRecognizer, target, targetKey)
                     } else {
@@ -288,6 +327,9 @@ object SystemSpeechRecognizerClient {
                         cancelDrainToken = 0L
                         cancelInFlightDrain = false
                         drainListenerInstalled = false
+                        drainWaiterToken = 0L
+                        drainWaiterRequestId = 0L
+                        drainWaiterAbandoned = false
                     }
                 }
             }
@@ -334,6 +376,11 @@ object SystemSpeechRecognizerClient {
     private fun cancelPendingStart(): Boolean {
         val token = pendingStartToken
         val wasPending = pendingStart != null && token != 0L
+        if (wasPending && drainWaiterToken == token) {
+            drainWaiterToken = 0L
+            drainWaiterRequestId = 0L
+            drainWaiterAbandoned = true
+        }
         pendingStart?.let { mainHandler.removeCallbacks(it) }
         pendingStart = null
         pendingStartToken = 0L
