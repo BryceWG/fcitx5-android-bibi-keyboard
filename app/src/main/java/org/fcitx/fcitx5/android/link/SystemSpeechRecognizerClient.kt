@@ -25,9 +25,18 @@ import timber.log.Timber
  * [org.fcitx.fcitx5.android.input.keyboard.VoiceInputEngine.SystemSpeechRecognizer].
  *
  * The external BiBi Keyboard / Yanxi AIDL path stays in [AsrkbSpeechClient].
+ *
+ * BiBi Keyboard 4.7.1's RecognitionService can hang during a second bind
+ * (the system service record stays in executeNesting with binder=null /
+ * received=false), which makes every session after the first one open no
+ * microphone and deliver no callback. Keep the SpeechRecognizer instance
+ * alive between sessions and only destroy it when the target changes or the
+ * IME service is destroyed; this reuses the already-bound service instead of
+ * triggering another bind.
  */
 object SystemSpeechRecognizerClient {
     private const val STOP_TIMEOUT_MS = 8_000L
+    private const val READY_TIMEOUT_MS = 6_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val gate = SpeechSessionGate()
@@ -37,12 +46,20 @@ object SystemSpeechRecognizerClient {
     private var holding = false
     @SuppressLint("StaticFieldLeak")
     private var serviceRef: FcitxInputMethodService? = null
+    @SuppressLint("StaticFieldLeak")
+    private var recognizerOwner: FcitxInputMethodService? = null
     private var recognizer: SpeechRecognizer? = null
+    /**
+     * "" for the system-default recognizer, or ComponentName.flattenToString()
+     * for an explicit BiBi target; null when no recognizer has been created yet.
+     */
+    private var recognizerTargetKey: String? = null
     private var sessionGeneration = 0L
     private var partialConnection: InputConnection? = null
     private var partialShown = false
     private var notifiedStart = false
     private var stopTimeout: Runnable? = null
+    private var readyTimeout: Runnable? = null
 
     fun startHoldSession(service: FcitxInputMethodService) {
         runOnMain(service) { startOnMain(service) }
@@ -56,9 +73,40 @@ object SystemSpeechRecognizerClient {
 
     private fun startOnMain(service: FcitxInputMethodService) {
         if (holding) return
-        if (recognizer != null || serviceRef != null) {
-            endSession(clearPartial = true, cancel = true, notifyDone = false)
+
+        if (!hasMicPermission(service)) {
+            endSession(clearPartial = true, cancel = true, notifyDone = false, keepRecognizer = true)
+            toast(service, service.getString(R.string.speech_need_mic_permission))
+            requestMicPermission(service)
+            return
         }
+        val bibiTarget = BibiRecognitionServiceResolver.find(service)
+        if (bibiTarget == null && !SpeechRecognizer.isRecognitionAvailable(service)) {
+            endSession(clearPartial = true, cancel = true, notifyDone = false, keepRecognizer = true)
+            toast(service, service.getString(R.string.speech_engine_unavailable))
+            return
+        }
+        val targetKey = bibiTarget?.flattenToString() ?: ""
+        val sameRecognizer = recognizer != null &&
+            recognizerTargetKey == targetKey &&
+            recognizerOwner === service
+
+        // A previous session may still be waiting for its final callback (or a
+        // partial is on screen). End it first; keep the recognizer when the
+        // target is unchanged so no new service bind is required.
+        if (serviceRef != null || gate.activeToken != 0L || partialShown) {
+            endSession(
+                clearPartial = true,
+                cancel = true,
+                notifyDone = false,
+                keepRecognizer = sameRecognizer
+            )
+        }
+        if (recognizer != null && !sameRecognizer) {
+            // Target changed (BiBi installed/removed or a different package won).
+            destroyRecognizer(service)
+        }
+
         serviceRef = service
         val token = gate.begin()
         sessionGeneration = editorGeneration.currentGeneration
@@ -66,19 +114,6 @@ object SystemSpeechRecognizerClient {
         partialConnection = null
         partialShown = false
         notifiedStart = false
-
-        if (!hasMicPermission(service)) {
-            toast(service, service.getString(R.string.speech_need_mic_permission))
-            requestMicPermission(service)
-            endSession(clearPartial = false, cancel = false)
-            return
-        }
-        val bibiTarget = BibiRecognitionServiceResolver.find(service)
-        if (bibiTarget == null && !SpeechRecognizer.isRecognitionAvailable(service)) {
-            toast(service, service.getString(R.string.speech_engine_unavailable))
-            endSession(clearPartial = false, cancel = false)
-            return
-        }
 
         // A long-press voice gesture does not commit Fcitx preedit. Commit it once
         // before we start writing raw composing text through InputConnection;
@@ -89,21 +124,31 @@ object SystemSpeechRecognizerClient {
         // ClientPreeditEvent is a no-op once composingText is empty, so it cannot
         // clear a partial written later.
         runCatching { service.postFcitxJob { reset() } }
+
         try {
-            val r = if (bibiTarget != null) {
-                Timber.i("Targeting BiBi RecognitionService: %s", bibiTarget.flattenToShortString())
-                SpeechRecognizer.createSpeechRecognizer(service, bibiTarget)
+            val r = if (sameRecognizer && recognizer != null) {
+                Timber.i("Reusing SpeechRecognizer for %s", targetKey.ifEmpty { "system-default" })
+                recognizer!!
             } else {
-                Timber.i("Targeting system-default SpeechRecognizer")
-                SpeechRecognizer.createSpeechRecognizer(service)
+                val created = if (bibiTarget != null) {
+                    Timber.i("Targeting BiBi RecognitionService: %s", bibiTarget.flattenToShortString())
+                    SpeechRecognizer.createSpeechRecognizer(service, bibiTarget)
+                } else {
+                    Timber.i("Targeting system-default SpeechRecognizer")
+                    SpeechRecognizer.createSpeechRecognizer(service)
+                }
+                recognizer = created
+                recognizerTargetKey = targetKey
+                recognizerOwner = service
+                created
             }
-            recognizer = r
             r.setRecognitionListener(listener(service, token))
             r.startListening(recognizerIntent())
+            scheduleReadyTimeout(service, token)
         } catch (t: Throwable) {
             Timber.w(t, "start failed")
             toast(service, service.getString(R.string.speech_engine_start_failed))
-            endSession(clearPartial = false, cancel = false)
+            endSession(clearPartial = false, cancel = false, keepRecognizer = false)
         }
     }
 
@@ -114,7 +159,7 @@ object SystemSpeechRecognizerClient {
         val service = serviceRef ?: return
         val timeout = Runnable {
             if (gate.isActive(token)) {
-                endSession(clearPartial = true, cancel = true)
+                endSession(clearPartial = true, cancel = true, keepRecognizer = true)
             }
         }
         stopTimeout = timeout
@@ -123,7 +168,7 @@ object SystemSpeechRecognizerClient {
             if (!gate.isActive(token)) return@runOnMain
             runCatching { recognizer?.stopListening() }.onFailure {
                 Timber.w(it, "stopListening failed")
-                endSession(clearPartial = true, cancel = true)
+                endSession(clearPartial = true, cancel = true, keepRecognizer = true)
             }
         }
     }
@@ -134,17 +179,17 @@ object SystemSpeechRecognizerClient {
         val previous = editorGeneration.currentGeneration
         val current = editorGeneration.onStartInput(info.asEditorIdentity(), restarting)
         if (current != previous) {
-            endSession(clearPartial = true, cancel = true)
+            endSession(clearPartial = true, cancel = true, keepRecognizer = true)
         }
     }
 
     internal fun onFinishInput() {
         editorGeneration.onFinishInput()
-        endSession(clearPartial = true, cancel = true)
+        endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
     internal fun onEditorAction() {
-        endSession(clearPartial = true, cancel = true)
+        endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
     internal fun onEditorEvent(service: FcitxInputMethodService) {
@@ -152,12 +197,13 @@ object SystemSpeechRecognizerClient {
     }
 
     internal fun onInputViewHidden() {
-        endSession(clearPartial = true, cancel = true)
+        endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
     internal fun onServiceDestroyed(service: FcitxInputMethodService) {
-        if (serviceRef === service) {
-            endSession(clearPartial = true, cancel = true)
+        if (serviceRef === service || recognizerOwner === service) {
+            endSession(clearPartial = true, cancel = true, notifyDone = true, keepRecognizer = false)
+            destroyRecognizer(service)
         }
     }
 
@@ -194,19 +240,21 @@ object SystemSpeechRecognizerClient {
                 } else {
                     service.getString(res)
                 }
-                endSession(clearPartial = true, cancel = false)
+                // Keep the recognizer bound on ordinary errors; the next press
+                // reuses the service instead of triggering a fresh bind.
+                endSession(clearPartial = true, cancel = false, keepRecognizer = true)
                 toast(service, message)
             }
 
             override fun onResults(results: Bundle?) {
                 if (!gate.isActive(token)) return
                 if (sessionGeneration != editorGeneration.currentGeneration) {
-                    endSession(clearPartial = true, cancel = true)
+                    endSession(clearPartial = true, cancel = true, keepRecognizer = true)
                     return
                 }
                 val text = extractText(results)
                 if (text.isBlank()) {
-                    endSession(clearPartial = true, cancel = false)
+                    endSession(clearPartial = true, cancel = false, keepRecognizer = true)
                     toast(service, service.getString(R.string.speech_error_no_match))
                     return
                 }
@@ -214,7 +262,7 @@ object SystemSpeechRecognizerClient {
                     if (!gate.isActive(token)) return@runOnMain
                     if (service.currentInputConnection == null) {
                         Timber.w("No input connection; dropping speech result")
-                        endSession(clearPartial = true, cancel = false)
+                        endSession(clearPartial = true, cancel = false, keepRecognizer = true)
                         toast(
                             service,
                             service.getString(R.string.speech_error_generic, SpeechRecognizer.ERROR_CLIENT)
@@ -228,11 +276,11 @@ object SystemSpeechRecognizerClient {
                         // raw composing text directly.
                         service.commitText(text)
                         partialShown = false
-                        endSession(clearPartial = false, cancel = false)
+                        endSession(clearPartial = false, cancel = false, keepRecognizer = true)
                     } catch (t: Throwable) {
                         Timber.w(t, "commit failed")
                         toast(service, service.getString(R.string.speech_error_generic, SpeechRecognizer.ERROR_CLIENT))
-                        endSession(clearPartial = true, cancel = false)
+                        endSession(clearPartial = true, cancel = false, keepRecognizer = true)
                     }
                 }
             }
@@ -240,7 +288,7 @@ object SystemSpeechRecognizerClient {
             override fun onPartialResults(partialResults: Bundle?) {
                 if (!gate.isActive(token)) return
                 if (sessionGeneration != editorGeneration.currentGeneration) {
-                    endSession(clearPartial = true, cancel = true)
+                    endSession(clearPartial = true, cancel = true, keepRecognizer = true)
                     return
                 }
                 val text = extractText(partialResults)
@@ -264,26 +312,67 @@ object SystemSpeechRecognizerClient {
     private fun notifyRecordingStarted() {
         if (notifiedStart) return
         notifiedStart = true
+        cancelReadyTimeout()
         runCatching { VoiceOverlayUiBridge.onRecordingStarted?.invoke() }
+    }
+
+    private fun scheduleReadyTimeout(service: FcitxInputMethodService, token: Long) {
+        cancelReadyTimeout()
+        val timeout = Runnable {
+            if (gate.isActive(token) && !notifiedStart) {
+                Timber.w("Speech recognizer did not become ready; cancelling this session")
+                endSession(clearPartial = true, cancel = true, keepRecognizer = true)
+                toast(service, service.getString(R.string.speech_engine_start_failed))
+            }
+        }
+        readyTimeout = timeout
+        mainHandler.postDelayed(timeout, READY_TIMEOUT_MS)
+    }
+
+    private fun cancelReadyTimeout() {
+        readyTimeout?.let { mainHandler.removeCallbacks(it) }
+        readyTimeout = null
+    }
+
+    private fun destroyRecognizer(fallbackService: FcitxInputMethodService? = null) {
+        val old = recognizer
+        val owner = recognizerOwner ?: fallbackService ?: serviceRef
+        recognizer = null
+        recognizerTargetKey = null
+        recognizerOwner = null
+        if (old != null) {
+            runOnMain(owner) {
+                runCatching { old.cancel() }
+                runCatching { old.destroy() }
+            }
+        }
     }
 
     private fun endSession(
         clearPartial: Boolean,
         cancel: Boolean,
-        notifyDone: Boolean = true
+        notifyDone: Boolean = true,
+        keepRecognizer: Boolean = true
     ) {
-        if (serviceRef == null && recognizer == null && !holding && gate.activeToken == 0L) return
-        val oldService = serviceRef
+        val hasSession = serviceRef != null || holding || gate.activeToken != 0L || partialShown
+        val destroyNow = !keepRecognizer && recognizer != null
+        if (!hasSession && !destroyNow) return
+        val oldService = serviceRef ?: recognizerOwner
         val oldRecognizer = recognizer
         gate.end()
         holding = false
         stopTimeout?.let { mainHandler.removeCallbacks(it) }
         stopTimeout = null
+        cancelReadyTimeout()
         val partial = if (clearPartial && partialShown) partialConnection else null
         partialConnection = null
         partialShown = false
-        recognizer = null
         serviceRef = null
+        if (destroyNow) {
+            recognizer = null
+            recognizerTargetKey = null
+            recognizerOwner = null
+        }
         runOnMain(oldService) {
             if (partial != null) {
                 runCatching { partial.setComposingText("", 1) }
@@ -291,7 +380,7 @@ object SystemSpeechRecognizerClient {
             }
             oldRecognizer?.let { r ->
                 if (cancel) runCatching { r.cancel() }
-                runCatching { r.destroy() }
+                if (destroyNow) runCatching { r.destroy() }
             }
             // If a newer session already started, do not hide its overlay.
             if (notifyDone && gate.activeToken == 0L) {
