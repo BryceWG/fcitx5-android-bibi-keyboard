@@ -2,6 +2,18 @@
 
 [Fcitx5](https://github.com/fcitx/fcitx5) input method framework and engines ported to Android.
 
+English | [简体中文](README_ZH.md)
+
+## BibiKeyboard fork — what pain points does this fork solve?
+
+This fork ([Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard)) keeps upstream Fcitx5-Android and adds the speech/AIDL behavior needed when Fcitx is used together with BiBi Keyboard on Android/MIUI. It targets three real-device pain points:
+
+1. **Background microphone silently muted by Android/MIUI AppOps**: when BiBi is backgrounded and becomes idle, the system can silence its `AudioRecord` under the while-in-use `RECORD_AUDIO` AppOps policy (`App op 27 missing`, `AudioRecordImpl mute`). A SpeechRecognizer session then gets no audible audio, so holding Space in Fcitx shows no waveform and produces no text. The 0.2.2 fix detects a ready-but-silent SpeechRecognizer session and falls back to the AIDL voice engine (in place while the key is still held, otherwise on the next press); the companion BiBi fork keeps its microphone foreground service alive while Background/Enhanced keep-alive is enabled.
+2. **SpeechRecognizer/AIDL lifecycle races**: rapid press/release/re-press, cancelled sessions that never terminate, stale terminal callbacks releasing a new waiter, pending AIDL binds that never connect, late partial/final/error callbacks editing or unbinding a new session, and route changes leaving a dead session holding the key gesture. Release 0.3.0 adds a tokenized 250 ms preempt drain with fail-closed timeout, a 5 s pending-bind timeout with lifecycle cleanup, callback generation/SID/editor/connection guards, and active-engine-scoped holding/routing cleanup.
+3. **Voice fallback and Pinyin regression risk**: the fork preserves the device-confirmed 0.2.2 behavior (SpeechRecognizer reuse, muted-audio AIDL fallback, working Pinyin input) and extracts pure gates/tests so error-cancel policy, stale callbacks, drain-waiter ownership, and route cleanup do not regress.
+
+Scope and verification: 0.3.0 was validated with 65 focused JVM tests (0 failures/errors), all PR #8 CI checks, and the CI-only arm64-v8a APK (versionName 0.3.0, test signer, all 24 native libraries identical to CI 0.2.2). Do **not** use a local release APK: an earlier local native rebuild of 0.2.2 crashed at startup, so the release artifact must come from CI. Device timing/lifecycle paths of the P2 hardening still require manual verification; see [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md), [CHANGELOG.md](CHANGELOG.md), [PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8) and [PR #9](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/9).
+
 ## Download
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
