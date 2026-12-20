@@ -13,6 +13,16 @@ internal data class VoiceInputRoute(
  * is used only as a one-shot delegation when the primary has no usable service.
  */
 internal object VoiceInputRouting {
+    fun isHoldingForEngine(
+        activeEngine: VoiceInputEngine?,
+        externalHolding: Boolean,
+        systemHolding: Boolean
+    ): Boolean = when (activeEngine) {
+        VoiceInputEngine.ExternalAsrkb -> externalHolding
+        VoiceInputEngine.SystemSpeechRecognizer -> systemHolding
+        null -> externalHolding || systemHolding
+    }
+
     fun resolve(
         selected: VoiceInputEngine,
         recognizerAvailable: Boolean,

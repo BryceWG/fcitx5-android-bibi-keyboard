@@ -3,6 +3,7 @@ package org.fcitx.fcitx5.android.link
 import android.speech.SpeechRecognizer
 import org.fcitx.fcitx5.android.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,9 +20,56 @@ class SystemSpeechRecognizerSupportTest {
     @Test
     fun audibleRmsDistinguishesMutedCapture() {
         assertTrue(!SystemSpeechRecognizerSupport.isAudibleRms(-2f))
+        assertFalse(SystemSpeechRecognizerSupport.isAudibleRms(-1.8001f))
         assertTrue(!SystemSpeechRecognizerSupport.isAudibleRms(-1.8f))
+        assertTrue(SystemSpeechRecognizerSupport.isAudibleRms(-1.7999f))
         assertTrue(SystemSpeechRecognizerSupport.isAudibleRms(-1.5f))
         assertTrue(SystemSpeechRecognizerSupport.isAudibleRms(0f))
+    }
+
+    @Test
+    fun cancelPolicyOnlyCancelsBusyDisconnectedAndAudioErrors() {
+        val cases = listOf(
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY to true,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED to true,
+            SpeechRecognizer.ERROR_AUDIO to true,
+            SpeechRecognizer.ERROR_CLIENT to false,
+            SpeechRecognizer.ERROR_NO_MATCH to false,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT to false,
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS to false,
+            SpeechRecognizer.ERROR_NETWORK to false,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT to false,
+            SpeechRecognizer.ERROR_SERVER to false,
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS to false,
+            123456 to false
+        )
+
+        cases.forEach { (error, expected) ->
+            assertEquals("error $error", expected, SystemSpeechRecognizerSupport.shouldCancelAfterError(error))
+        }
+    }
+
+    @Test
+    fun mutedAudioClassifierRequiresSilentCaptureAndMutedError() {
+        val errors = listOf(
+            SpeechRecognizer.ERROR_NO_MATCH to true,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT to true,
+            SpeechRecognizer.ERROR_AUDIO to true,
+            SpeechRecognizer.ERROR_NETWORK to false,
+            SpeechRecognizer.ERROR_CLIENT to false
+        )
+
+        errors.forEach { (error, expectedWhenSilent) ->
+            assertEquals(
+                "silent error $error",
+                expectedWhenSilent,
+                SystemSpeechRecognizerSupport.isMutedAudioFailure(error, hadAudibleRms = false)
+            )
+            assertFalse(
+                "audible error $error",
+                SystemSpeechRecognizerSupport.isMutedAudioFailure(error, hadAudibleRms = true)
+            )
+        }
     }
 
     @Test
