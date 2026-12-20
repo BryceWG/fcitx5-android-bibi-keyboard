@@ -8,6 +8,14 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Fixed
+- serialize SpeechRecognizer preemption and drain old terminal callbacks before reusing the listener; fail closed when a cancelled remote session does not terminate
+- cancel/reset framework BUSY, server-disconnected, and audio errors without destroying the reusable recognizer
+- time out pending external AIDL binds, cancel them on editor/input-view lifecycle changes, and reject stale session/editor callbacks
+- scope voice holding to the active engine and clean pending primary AIDL binds when routing changes
+
 ## [0.2.2] - 2026-12-20
 
 ### Fixed
