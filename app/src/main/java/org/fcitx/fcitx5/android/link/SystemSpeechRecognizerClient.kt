@@ -266,7 +266,7 @@ object SystemSpeechRecognizerClient {
         cancelDrainToken = epoch
         cancelInFlightDrain = true
         drainListenerInstalled = true
-        r.setRecognitionListener(object : RecognitionListener {
+        val listener = object : RecognitionListener {
             private fun terminal() {
                 mainHandler.post {
                     if (!drainListenerInstalled || cancelDrainToken != epoch) return@post
@@ -301,7 +301,9 @@ object SystemSpeechRecognizerClient {
             override fun onResults(results: Bundle?) = terminal()
             override fun onPartialResults(partialResults: Bundle?) = Unit
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
-        })
+        }
+        runCatching { r.setRecognitionListener(listener) }
+            .onFailure { Timber.w(it, "Failed to install SpeechRecognizer drain listener") }
     }
 
     private fun startNow(
@@ -378,11 +380,13 @@ object SystemSpeechRecognizerClient {
     fun isHolding(): Boolean = holding
 
     internal fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        val cancelledPendingStart = cancelPendingStart()
         val previous = editorGeneration.currentGeneration
         val current = editorGeneration.onStartInput(info.asEditorIdentity(), restarting)
         if (current != previous) {
-            cancelPendingStart()
             endSession(clearPartial = true, cancel = true, keepRecognizer = true)
+        } else if (cancelledPendingStart) {
+            endSession(clearPartial = true, cancel = false, notifyDone = true, keepRecognizer = true)
         }
     }
 
