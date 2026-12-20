@@ -280,6 +280,7 @@
     <string name="asrkb_err_feature_disabled">Lexi 側で「外部IME連携（AIDL）」。</string>
     <string name="asrkb_client_need_mic_permission">音声入力にはマイク権限が必要です。</string>
     <string name="asrkb_err_audio_record_failed">音声録音の初期化に失敗しました。マイクが他のアプリで使用中の可能性があります。</string>
+    <string name="asrkb_err_external_start_failed">外部音声サービスの起動に失敗しました。</string>
     <string name="asrkb_err_start_failed_with_code">セッション開始に失敗しました（コード %1$d）</string>
     <string name="asrkb_err_service_error_with_code">音声サービスエラー（コード %1$d）</string>
 </resources>

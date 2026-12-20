@@ -26,6 +26,13 @@ internal object SystemSpeechRecognizerSupport {
             else -> false
         }
 
+    fun shouldCancelAfterError(error: Int): Boolean = when (error) {
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+        SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+        SpeechRecognizer.ERROR_AUDIO -> true
+        else -> false
+    }
+
     @StringRes
     fun errorMessageRes(error: Int): Int = when (error) {
         SpeechRecognizer.ERROR_NETWORK,

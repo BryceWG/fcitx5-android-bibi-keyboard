@@ -26,13 +26,6 @@ object VoiceInputClient {
     private var stickyFallbackToastShown: Boolean = false
 
     fun startHoldSession(service: FcitxInputMethodService) {
-        if (isHolding()) return
-        if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb &&
-            AsrkbSpeechClient.isVoiceSessionPending()
-        ) {
-            AsrkbSpeechClient.cancelHoldSession()
-            clearActive()
-        }
         val selected = AppPrefs.getInstance().keyboard.voiceInputEngine.getValue()
         val recognizerAvailable = SystemSpeechRecognizerClient.isAvailable(service)
         val externalAvailable = AsrkbSpeechClient.isAvailable(service)
@@ -52,7 +45,17 @@ object VoiceInputClient {
             VoiceInputRouting.resolve(selected, recognizerAvailable, externalAvailable)
         }
 
+        if (VoiceInputRouting.shouldCancelPendingPrimaryExternalBind(
+                activeEngine = activeEngine,
+                activeFallback = activeFallback,
+                chosenEngine = route?.primary
+            ) && AsrkbSpeechClient.cancelPendingBindIfAny()
+        ) {
+            clearActive()
+        }
+
         if (route == null) {
+            if (isHolding()) return
             Timber.i(
                 "No voice engine available (selected=%s, recognizer=%s, external=%s)",
                 selected, recognizerAvailable, externalAvailable
@@ -61,6 +64,14 @@ object VoiceInputClient {
             hideOverlayAndToast(service, R.string.voice_input_no_engine_available)
             return
         }
+        if (isHolding()) return
+        if (activeFallback && activeEngine == VoiceInputEngine.ExternalAsrkb &&
+            AsrkbSpeechClient.isVoiceSessionPending()
+        ) {
+            AsrkbSpeechClient.cancelHoldSession()
+            clearActive()
+        }
+
         if (!hasMicPermission(service)) {
             Timber.i("Missing RECORD_AUDIO before starting %s; prompting", route.primary)
             clearActive()
@@ -100,8 +111,11 @@ object VoiceInputClient {
         AsrkbSpeechClient.stopHoldSession()
     }
 
-    fun isHolding(): Boolean =
-        AsrkbSpeechClient.isHolding() || SystemSpeechRecognizerClient.isHolding()
+    fun isHolding(): Boolean = VoiceInputRouting.isHoldingForEngine(
+        activeEngine = activeEngine,
+        externalHolding = AsrkbSpeechClient.isHolding(),
+        systemHolding = SystemSpeechRecognizerClient.isHolding()
+    )
 
     internal fun canStartAidlFallback(service: FcitxInputMethodService): Boolean =
         !AsrkbSpeechClient.isHolding() &&
@@ -169,7 +183,8 @@ object VoiceInputClient {
 
     internal fun onInputViewHidden() {
         SystemSpeechRecognizerClient.onInputViewHidden()
-        cancelFallbackExternalIfNeeded()
+        AsrkbSpeechClient.onInputViewHidden()
+        if (activeEngine == VoiceInputEngine.ExternalAsrkb) clearActive()
     }
 
     private fun cancelFallbackExternalIfNeeded() {
