@@ -10,11 +10,22 @@ commits and stored under `docs/releases/`.
 
 ## [0.3.0] - 2026-12-20
 
+### Added
+- add speech P2 pure gates and tests ([50d040e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/50d040ed768b16f7fd670cd0f8797c38da588c12))
+
 ### Fixed
-- serialize SpeechRecognizer preemption and drain old terminal callbacks before reusing the listener; fail closed when a cancelled remote session does not terminate
-- cancel/reset framework BUSY, server-disconnected, and audio errors without destroying the reusable recognizer
-- time out pending external AIDL binds, cancel them on editor/input-view lifecycle changes, and reject stale session/editor callbacks
-- scope voice holding to the active engine and clean pending primary AIDL binds when routing changes
+- reject stale AIDL error callbacks ([fafe0ba](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/fafe0ba822331cc11ef9cfe7bed5de70ad536685))
+- clean engine routes and guard AIDL callbacks ([0dddf3e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/0dddf3ea808ae1b2a053de505aa0939e1be96696))
+- harden AIDL pending bind lifecycle ([fa6d52f](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/fa6d52f3711ab69a7cbad4a373850dc99ea163e3))
+- bind drain terminal to original waiter ([1b529eb](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/1b529ebc76890fc712f1c04829a422a9e77ed54b))
+- cancel pending drain on editor lifecycle ([01da701](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/01da701c633a8c9c79f74a547ee8a44b93a6fc14))
+- serialize recognizer preempt and errors ([2f51b0c](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/2f51b0c60f97b20684788a599329a574c56577aa))
+
+### Documentation
+- include AIDL callback hardening findings ([39cda49](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/39cda49a51bbfe3e88f034da2a47d0a8b7662099))
+- clarify drain waiter ownership ([3be5fff](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/3be5fff62f5b77d123afac8a42331d6352a1d127))
+- define speech and AIDL P2 hardening ([d8bdcdd](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/d8bdcdd4c6f738abd2f07ed3c9a4ea37faee5254))
+- scope speech and AIDL P2 hardening ([c451310](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/c451310a6444bfac70e8a058a83e4ef4c4f44d48))
 
 ## [0.2.2] - 2026-12-20
 
