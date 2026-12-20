@@ -11,7 +11,10 @@ commits and stored under `docs/releases/`.
 ## [0.2.2] - 2026-12-20
 
 ### Fixed
-- fall back to the AIDL voice engine when a SpeechRecognizer session receives no audible audio (BiBi's background microphone is muted by Android/MIUI AppOps/idle policies), and show an actionable no-microphone-data diagnostic
+- fall back to AIDL when SpeechRecognizer audio is muted ([f07f95f](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/f07f95fff81b74bbaddb1da3e08c0f7ab429db9e))
+
+### Documentation
+- record v0.2.1 speech recognizer rebind fix ([56c4cf7](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/56c4cf7394b9bc25bcea68de2421a68981c0245d))
 
 ## [0.2.1] - 2026-12-20
 
