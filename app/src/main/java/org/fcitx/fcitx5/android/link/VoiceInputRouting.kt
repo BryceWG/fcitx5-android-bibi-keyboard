@@ -28,7 +28,7 @@ internal object VoiceInputRouting {
         activeFallback: Boolean,
         chosenEngine: VoiceInputEngine?
     ): Boolean = activeEngine == VoiceInputEngine.ExternalAsrkb &&
-        !activeFallback && chosenEngine != null && chosenEngine != VoiceInputEngine.ExternalAsrkb
+        !activeFallback && chosenEngine != VoiceInputEngine.ExternalAsrkb
 
     fun resolve(
         selected: VoiceInputEngine,

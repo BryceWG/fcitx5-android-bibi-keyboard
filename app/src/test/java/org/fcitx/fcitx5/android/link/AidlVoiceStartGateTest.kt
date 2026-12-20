@@ -130,6 +130,44 @@ class AidlVoiceStartGateTest {
     }
 
     @Test
+    fun staleErrorCallbackMustNotActOnCurrentSessionOwner() {
+        val connection = Any()
+        val binder = Any()
+        val service = Any()
+
+        fun isCurrent(
+            callbackSessionId: Int = 7,
+            callbackConnectionGeneration: Long = 9L,
+            callbackEditorGeneration: Long = 3L,
+            expectedConnection: Any = binder,
+            expectedService: Any = service,
+            expectedInputConnection: Any = connection
+        ) = AidlVoiceStartGate.isCurrentErrorCallback(
+            callbackSessionId = callbackSessionId,
+            activeSessionId = 7,
+            callbackConnectionGeneration = callbackConnectionGeneration,
+            activeConnectionGeneration = 9L,
+            callbackEditorGeneration = callbackEditorGeneration,
+            sessionEditorGeneration = 3L,
+            currentEditorGeneration = 3L,
+            expectedConnection = expectedConnection,
+            currentConnection = binder,
+            expectedService = expectedService,
+            currentService = service,
+            expectedInputConnection = expectedInputConnection,
+            currentInputConnection = connection
+        )
+
+        assertTrue(isCurrent())
+        assertFalse(isCurrent(callbackSessionId = 6))
+        assertFalse(isCurrent(callbackConnectionGeneration = 8L))
+        assertFalse(isCurrent(callbackEditorGeneration = 2L))
+        assertFalse(isCurrent(expectedConnection = Any()))
+        assertFalse(isCurrent(expectedService = Any()))
+        assertFalse(isCurrent(expectedInputConnection = Any()))
+    }
+
+    @Test
     fun voicePendingIncludesActiveSessionButNotPostFinalObservation() {
         val cases = listOf(
             Triple(false, false, false),

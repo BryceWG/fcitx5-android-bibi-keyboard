@@ -35,7 +35,7 @@ class VoiceInputRoutingTest {
     }
 
     @Test
-    fun pendingPrimaryExternalBindIsCancelledOnlyWhenSwitchingToAnotherChosenEngine() {
+    fun pendingPrimaryExternalBindIsCancelledWhenRouteChangesOrDisappears() {
         val cases = listOf(
             Triple<VoiceInputEngine?, Boolean, VoiceInputEngine?>(
                 VoiceInputEngine.ExternalAsrkb,
@@ -43,7 +43,7 @@ class VoiceInputRoutingTest {
                 VoiceInputEngine.SystemSpeechRecognizer
             ) to true,
             Triple(VoiceInputEngine.ExternalAsrkb, false, VoiceInputEngine.ExternalAsrkb) to false,
-            Triple(VoiceInputEngine.ExternalAsrkb, false, null) to false,
+            Triple(VoiceInputEngine.ExternalAsrkb, false, null) to true,
             Triple(VoiceInputEngine.ExternalAsrkb, true, VoiceInputEngine.SystemSpeechRecognizer) to false,
             Triple(VoiceInputEngine.SystemSpeechRecognizer, false, VoiceInputEngine.ExternalAsrkb) to false,
             Triple(null, false, VoiceInputEngine.SystemSpeechRecognizer) to false

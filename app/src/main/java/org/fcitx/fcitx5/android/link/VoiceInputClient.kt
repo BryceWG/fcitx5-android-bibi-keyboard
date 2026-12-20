@@ -48,7 +48,7 @@ object VoiceInputClient {
         if (VoiceInputRouting.shouldCancelPendingPrimaryExternalBind(
                 activeEngine = activeEngine,
                 activeFallback = activeFallback,
-                chosenEngine = route?.primary ?: selected
+                chosenEngine = route?.primary
             ) && AsrkbSpeechClient.cancelPendingBindIfAny()
         ) {
             clearActive()

@@ -115,6 +115,7 @@ object AsrkbSpeechClient {
                 try {
                     val b = binder ?: throw IllegalStateException("no binder")
                     remote = b
+                    val callbackServiceConnection = this
                     val callbackEditorGeneration = sessionEditorGeneration
                     val callbackInputConnection = service.currentInputConnection
                     // 准备回调 Binder：仅处理 onFinal，其余忽略
@@ -135,6 +136,7 @@ object AsrkbSpeechClient {
                                         if (!isCurrentSpeechCallback(
                                                 service,
                                                 b,
+                                                callbackServiceConnection,
                                                 generation,
                                                 callbackSessionId,
                                                 callbackEditorGeneration,
@@ -147,6 +149,7 @@ object AsrkbSpeechClient {
                                             if (!isCurrentSpeechCallback(
                                                     service,
                                                     b,
+                                                    callbackServiceConnection,
                                                     generation,
                                                     callbackSessionId,
                                                     callbackEditorGeneration,
@@ -164,6 +167,7 @@ object AsrkbSpeechClient {
                                         if (!isCurrentSpeechCallback(
                                                 service,
                                                 b,
+                                                callbackServiceConnection,
                                                 generation,
                                                 callbackSessionId,
                                                 callbackEditorGeneration,
@@ -176,6 +180,7 @@ object AsrkbSpeechClient {
                                             if (!isCurrentSpeechCallback(
                                                     service,
                                                     b,
+                                                    callbackServiceConnection,
                                                     generation,
                                                     callbackSessionId,
                                                     callbackEditorGeneration,
@@ -190,13 +195,37 @@ object AsrkbSpeechClient {
                                     }
                                     CB_onError -> {
                                         data.enforceInterface(DESCRIPTOR_CB)
-                                        val _sid = data.readInt()
+                                        val callbackSessionId = data.readInt()
                                         val codeVal = data.readInt()
                                         val msg = data.readString()
-                                        toast(ctx, mapCallbackError(ctx, codeVal, msg))
-                                        // 出错时也隐藏覆盖层
-                                        runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
-                                        unbind()
+                                        if (!isCurrentErrorCallback(
+                                                service,
+                                                b,
+                                                callbackServiceConnection,
+                                                generation,
+                                                callbackSessionId,
+                                                callbackEditorGeneration,
+                                                callbackInputConnection
+                                            )
+                                        ) {
+                                            reply?.writeNoException(); return true
+                                        }
+                                        service.lifecycleScope.launch {
+                                            if (!isCurrentErrorCallback(
+                                                    service,
+                                                    b,
+                                                    callbackServiceConnection,
+                                                    generation,
+                                                    callbackSessionId,
+                                                    callbackEditorGeneration,
+                                                    callbackInputConnection
+                                                )
+                                            ) return@launch
+                                            toast(ctx, mapCallbackError(ctx, codeVal, msg))
+                                            // 出错时也隐藏覆盖层
+                                            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+                                            unbind()
+                                        }
                                         reply?.writeNoException(); true
                                     }
                                     CB_onAmplitude -> {
@@ -461,6 +490,7 @@ object AsrkbSpeechClient {
     private fun isCurrentSpeechCallback(
         service: FcitxInputMethodService,
         expectedRemote: IBinder,
+        expectedConnection: ServiceConnection,
         expectedConnectionGeneration: Long,
         callbackSessionId: Int,
         callbackEditorGeneration: Long,
@@ -475,7 +505,31 @@ object AsrkbSpeechClient {
             expectedInputConnection = callbackInputConnection,
             currentInputConnection = service.currentInputConnection
         ) && AidlVoiceStartGate.isCurrentGeneration(expectedConnectionGeneration, connectionGeneration) &&
-        ctxRef === service && remote === expectedRemote
+        connection === expectedConnection && ctxRef === service && remote === expectedRemote
+
+    private fun isCurrentErrorCallback(
+        service: FcitxInputMethodService,
+        expectedRemote: IBinder,
+        expectedConnection: ServiceConnection,
+        expectedConnectionGeneration: Long,
+        callbackSessionId: Int,
+        callbackEditorGeneration: Long,
+        callbackInputConnection: InputConnection?
+    ): Boolean = AidlVoiceStartGate.isCurrentErrorCallback(
+        callbackSessionId = callbackSessionId,
+        activeSessionId = sessionId,
+        callbackConnectionGeneration = expectedConnectionGeneration,
+        activeConnectionGeneration = connectionGeneration,
+        callbackEditorGeneration = callbackEditorGeneration,
+        sessionEditorGeneration = sessionEditorGeneration,
+        currentEditorGeneration = editorGeneration.currentGeneration,
+        expectedConnection = expectedConnection,
+        currentConnection = connection,
+        expectedService = service,
+        currentService = ctxRef,
+        expectedInputConnection = callbackInputConnection,
+        currentInputConnection = service.currentInputConnection
+    ) && remote === expectedRemote
 
     private fun prepareInputTarget(service: FcitxInputMethodService) {
         correctionReportingEnabled = false
