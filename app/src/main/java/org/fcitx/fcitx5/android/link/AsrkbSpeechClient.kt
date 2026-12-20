@@ -11,7 +11,9 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Binder
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Parcel
 import android.os.SystemClock
 import android.util.Log
@@ -36,6 +38,8 @@ object AsrkbSpeechClient {
     )
     private var bound = false
     private var connectionGeneration = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var startTimeout: Runnable? = null
     private var awaitingResult = false
     private var connection: ServiceConnection? = null
     private var remote: IBinder? = null
@@ -61,6 +65,8 @@ object AsrkbSpeechClient {
     private var negotiationJob: kotlinx.coroutines.Job? = null
     private val negotiationGate = AsrkbNegotiationGate()
 
+    private const val HOLD_START_TIMEOUT_MS = 5_000L
+
     fun isAvailable(context: Context): Boolean = externalServiceComponents.any { component ->
         val info = runCatching { context.packageManager.getServiceInfo(component, 0) }.getOrNull()
             ?: return@any false
@@ -68,15 +74,16 @@ object AsrkbSpeechClient {
     }
 
     fun startHoldSession(service: FcitxInputMethodService) {
+        if (holding) return
+        if (bound && (remote == null || sessionId <= 0)) {
+            Log.w(TAG, "reset stale pending bind before starting new hold")
+            unbind()
+        }
         if (bound && remote != null && sessionId > 0) {
-            if (!holding) {
-                Log.w(TAG, "reset stale session before starting new hold (state=$currentState)")
-                val report = takeCorrectionReport("next_session")
-                if (report != null && dispatchEditReport(report) { startHoldSession(service) }) return
-                unbind()
-            } else {
-                return
-            }
+            Log.w(TAG, "reset stale session before starting new hold (state=$currentState)")
+            val report = takeCorrectionReport("next_session")
+            if (report != null && dispatchEditReport(report) { startHoldSession(service) }) return
+            unbind()
         }
         cancelNegotiation()
         val ctx = service
@@ -97,6 +104,12 @@ object AsrkbSpeechClient {
                 if (!holding) {
                     Log.w(TAG, "Service connected after session ended; unbinding")
                     unbind()
+                    return
+                }
+                if (sessionEditorGeneration != editorGeneration.currentGeneration) {
+                    Log.w(TAG, "Service connected after editor changed; unbinding")
+                    unbind()
+                    runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
                     return
                 }
                 try {
@@ -179,6 +192,7 @@ object AsrkbSpeechClient {
                         unbind()
                         runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
                     } else {
+                        clearStartTimeout()
                         sessionId = sid; currentState = STATE_RECORDING
                         val generation = sessionEditorGeneration
                         val inputConnection = targetInputConnection
@@ -216,14 +230,22 @@ object AsrkbSpeechClient {
                     }
                 } catch (t: Throwable) {
                     Log.w(TAG, "bind/start failed", t)
-                    toast(ctx, "无法连接言犀服务")
+                    toast(ctx, ctx.getString(R.string.asrkb_err_external_start_failed))
                     unbind()
                     runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                if (generation == connectionGeneration) unbind()
+                handleBindingFailure(ctx, generation, "service disconnected")
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                handleBindingFailure(ctx, generation, "binding died")
+            }
+
+            override fun onNullBinding(name: ComponentName?) {
+                handleBindingFailure(ctx, generation, "null binding")
             }
         }
         connection = conn
@@ -241,11 +263,21 @@ object AsrkbSpeechClient {
             toast(ctx, "未找到言犀服务（Pro/开源）")
             unbind()
             runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+        } else if (generation == connectionGeneration && holding &&
+            AidlVoiceStartGate.shouldTimeout(holding, remote != null, sessionId)
+        ) {
+            scheduleStartTimeout(ctx, generation)
         }
     }
 
     fun stopHoldSession() {
         if (!holding) return
+        if (AidlVoiceStartGate.shouldUnbindOnStop(remote != null, sessionId)) {
+            holding = false
+            unbind()
+            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+            return
+        }
         holding = false
         when (currentState) {
             STATE_RECORDING -> if (hasPcmFrame) stopSession() else cancelSession()
@@ -276,7 +308,9 @@ object AsrkbSpeechClient {
 
     internal fun onServiceDestroyed(service: FcitxInputMethodService) {
         if (ctxRef !== service) return
+        cancelPendingBinding()
         unbind()
+        runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
     }
 
     // 与服务端保持一致的接口描述符与事务号
@@ -308,6 +342,7 @@ object AsrkbSpeechClient {
 
     private fun unbind() {
         val ctx = ctxRef
+        clearStartTimeout()
         connectionGeneration++
         cancelNegotiation()
         correctionJob?.cancel()
@@ -330,6 +365,55 @@ object AsrkbSpeechClient {
         targetInputConnection = null
         initialInputContext = null
     }
+
+    private fun clearStartTimeout() {
+        startTimeout?.let(mainHandler::removeCallbacks)
+        startTimeout = null
+    }
+
+    private fun scheduleStartTimeout(ctx: FcitxInputMethodService, generation: Long) {
+        clearStartTimeout()
+        val timeout = object : Runnable {
+            override fun run() {
+                if (startTimeout !== this) return
+                startTimeout = null
+                if (!AidlVoiceStartGate.isCurrentGeneration(generation, connectionGeneration)) return
+                if (!AidlVoiceStartGate.shouldTimeout(holding, remote != null, sessionId)) return
+                Log.w(TAG, "AIDL bind timed out")
+                unbind()
+                runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+                toast(ctx, ctx.getString(R.string.asrkb_err_external_start_failed))
+            }
+        }
+        startTimeout = timeout
+        mainHandler.postDelayed(timeout, HOLD_START_TIMEOUT_MS)
+    }
+
+    private fun handleBindingFailure(
+        ctx: FcitxInputMethodService,
+        generation: Long,
+        reason: String
+    ) {
+        if (!AidlVoiceStartGate.isCurrentGeneration(generation, connectionGeneration)) return
+        Log.w(TAG, "AIDL $reason")
+        unbind()
+        runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+        toast(ctx, ctx.getString(R.string.asrkb_err_external_start_failed))
+    }
+
+    private fun cancelPendingBinding(): Boolean {
+        if (!bound || !AidlVoiceStartGate.shouldUnbindOnStop(remote != null, sessionId)) return false
+        holding = false
+        unbind()
+        runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+        return true
+    }
+
+    /**
+     * Cancel an external AIDL bind that has not produced a remote/session yet.
+     * Route switching uses this without disturbing an established session.
+     */
+    internal fun cancelPendingBindIfAny(): Boolean = cancelPendingBinding()
 
     private fun prepareInputTarget(service: FcitxInputMethodService) {
         correctionReportingEnabled = false
@@ -461,9 +545,10 @@ object AsrkbSpeechClient {
     }
 
     internal fun onStartInput(info: EditorInfo, restarting: Boolean): Boolean {
+        val cancelledPendingBinding = cancelPendingBinding()
         val previous = editorGeneration.currentGeneration
         val current = editorGeneration.onStartInput(info.asAsrkbEditorIdentity(), restarting)
-        if (current == previous) return false
+        if (current == previous) return cancelledPendingBinding
         if (bound) {
             val report = takeCorrectionReport("next_session")
             if (report != null && dispatchEditReport(report)) return true
@@ -482,6 +567,7 @@ object AsrkbSpeechClient {
     }
 
     internal fun onFinishInput() {
+        cancelPendingBinding()
         val report = takeCorrectionReport("finish_input")
         val dispatched = report?.let(::dispatchEditReport) == true
         cancelNegotiation()
@@ -493,8 +579,19 @@ object AsrkbSpeechClient {
     }
 
     internal fun onEditorAction() {
+        if (cancelPendingBinding()) return
         val report = takeCorrectionReport("editor_action") ?: return
         if (!dispatchEditReport(report)) unbind()
+    }
+
+    internal fun onInputViewHidden() {
+        cancelPendingBinding()
+        if (holding || bound) {
+            holding = false
+            cancelSession()
+            unbind()
+            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+        }
     }
 
     internal fun onEditorEvent(service: FcitxInputMethodService) {
