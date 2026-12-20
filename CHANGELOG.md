@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+### Fixed
+- fall back to the AIDL voice engine when a SpeechRecognizer session receives no audible audio (BiBi's background microphone is muted by Android/MIUI AppOps/idle policies), and show an actionable no-microphone-data diagnostic
+
 ## [0.2.1] - 2026-12-20
 
 ### Fixed
