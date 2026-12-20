@@ -28,6 +28,29 @@ You can also download the **latest CI build** on our Jeninks server: [![build st
 
 In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-contrib/fcitx5-macos), [iOS](https://github.com/fcitx-contrib/fcitx5-ios), [HarmonyOS](https://github.com/fcitx-contrib/fcitx5-harmony), [ChromeOS](https://github.com/fcitx-contrib/fcitx5-chrome), [Windows](https://github.com/fcitx-contrib/fcitx5-windows); or [try Fcitx5 in the browser](https://fcitx-contrib.github.io/online/index.html)
 
+## BibiKeyboard fork — P2 speech/AIDL hardening (0.3.0)
+
+This fork targets BiBi's voice `RecognitionService` / AIDL engine. Release
+`0.3.0` adds P2 hardening on top of the device-confirmed 0.2.2 behavior
+(SpeechRecognizer reuse, muted-audio AIDL fallback, working Pinyin input):
+
+- **SpeechRecognizer lifecycle**: 250 ms preempt drain before starting a new
+  session, token/requestId-bound drain waiter with fail-closed timeout, reuse
+  of the same recognizer on same-target start failure, and targeted
+  BUSY/server-disconnected/audio error cancellation (never recursive
+  `ERROR_CLIENT`).
+- **External AIDL lifecycle**: 5 s pending-bind timeout, cleanup on
+  editor/input-view/service lifecycle events, generation checks for bind and
+  result/error callbacks, and dedicated start-failure strings.
+- **Routing**: active-engine-scoped holding, pending primary AIDL bind cleanup
+  on route switch / no available route / input view hidden, while preserving
+  post-final correction observation.
+
+Release notes: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) ·
+[CHANGELOG.md](CHANGELOG.md) · [PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8).
+Release APKs are built by CI only. P2 timing/lifecycle paths still require
+manual device verification; see the release notes for known limitations.
+
 ## Project status
 
 ### Supported Languages

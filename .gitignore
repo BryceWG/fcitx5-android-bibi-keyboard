@@ -109,3 +109,6 @@ lint/tmp/
 # Python bytecode caches
 __pycache__/
 *.pyc
+
+# Local SDD/task artifacts
+.superpowers/
