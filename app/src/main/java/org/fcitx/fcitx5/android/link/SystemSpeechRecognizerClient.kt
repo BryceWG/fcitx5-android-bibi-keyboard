@@ -2,6 +2,7 @@ package org.fcitx.fcitx5.android.link
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,6 +21,12 @@ import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import java.util.Locale
 import timber.log.Timber
 
+internal fun shouldDrainSpeechRecognizer(
+    hadActiveSession: Boolean,
+    sameRecognizer: Boolean,
+    cancelInFlight: Boolean
+): Boolean = sameRecognizer && (hadActiveSession || cancelInFlight)
+
 /**
  * Built-in Android SpeechRecognizer voice input, used when the user selects
  * [org.fcitx.fcitx5.android.input.keyboard.VoiceInputEngine.SystemSpeechRecognizer].
@@ -37,9 +44,11 @@ import timber.log.Timber
 object SystemSpeechRecognizerClient {
     private const val STOP_TIMEOUT_MS = 8_000L
     private const val READY_TIMEOUT_MS = 6_000L
+    private const val PREEMPT_SETTLE_MS = 250L
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val gate = SpeechSessionGate()
+    private val preemptGate = SpeechPreemptGate()
     private val editorGeneration = AsrkbEditorGenerationTracker()
 
     @Volatile
@@ -71,6 +80,18 @@ object SystemSpeechRecognizerClient {
 
     private var stopTimeout: Runnable? = null
     private var readyTimeout: Runnable? = null
+    private var pendingStart: Runnable? = null
+    private var pendingStartToken = 0L
+    private var pendingStartService: FcitxInputMethodService? = null
+    private var pendingStartSameRecognizer = false
+    private var pendingStartTarget: ComponentName? = null
+    private var pendingStartTargetKey = ""
+    private var terminalReleasedToken = 0L
+    private var startRequestId = 0L
+    private var cancelInFlightDrain = false
+    private var cancelDrainToken = 0L
+    private var cancelDrainEpoch = 0L
+    private var drainListenerInstalled = false
 
     internal fun isAidlFallbackRecommended(): Boolean = aidlFallbackRecommended
 
@@ -89,6 +110,7 @@ object SystemSpeechRecognizerClient {
 
         if (!hasMicPermission(service)) {
             endSession(clearPartial = true, cancel = true, notifyDone = false, keepRecognizer = true)
+            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
             toast(service, service.getString(R.string.speech_need_mic_permission))
             requestMicPermission(service)
             return
@@ -96,6 +118,7 @@ object SystemSpeechRecognizerClient {
         val bibiTarget = BibiRecognitionServiceResolver.find(service)
         if (bibiTarget == null && !SpeechRecognizer.isRecognitionAvailable(service)) {
             endSession(clearPartial = true, cancel = true, notifyDone = false, keepRecognizer = true)
+            runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
             toast(service, service.getString(R.string.speech_engine_unavailable))
             return
         }
@@ -104,13 +127,26 @@ object SystemSpeechRecognizerClient {
             recognizerTargetKey == targetKey &&
             recognizerOwner === service
 
-        // A previous session may still be waiting for its final callback (or a
-        // partial is on screen). End it first; keep the recognizer when the
-        // target is unchanged so no new service bind is required.
-        if (serviceRef != null || gate.activeToken != 0L || partialShown) {
+        val hadActiveSession = serviceRef != null || gate.activeToken != 0L || partialShown
+        val shouldDrain = shouldDrainSpeechRecognizer(
+            hadActiveSession = hadActiveSession,
+            sameRecognizer = sameRecognizer,
+            cancelInFlight = cancelInFlightDrain
+        )
+        val drainAlreadyInstalled = drainListenerInstalled
+
+        // Invalidate any previous press before replacing its session/listener.
+        // A drain listener, if already installed, remains in place so the old
+        // remote terminal can release the newest waiting request.
+        cancelPendingStart()
+
+        // A drain listener must own terminal callbacks before cancel() is sent.
+        // endSession clears UI/session state here but leaves the recognizer alive
+        // when the target is unchanged.
+        if (hadActiveSession) {
             endSession(
                 clearPartial = true,
-                cancel = true,
+                cancel = !shouldDrain,
                 notifyDone = false,
                 keepRecognizer = sameRecognizer
             )
@@ -139,6 +175,63 @@ object SystemSpeechRecognizerClient {
         // clear a partial written later.
         runCatching { service.postFcitxJob { reset() } }
 
+        val waitForDrain = preemptGate.begin(token, shouldDrain)
+        if (waitForDrain) {
+            val requestId = startRequestId
+            val r = recognizer
+            if (r == null) {
+                // Defensive only: sameRecognizer implies a non-null instance.
+                beginListening(service, token, sameRecognizer = false, bibiTarget, targetKey)
+                return
+            }
+            if (hadActiveSession) {
+                cancelInFlightDrain = true
+            }
+            val timeout = Runnable {
+                if (startRequestId != requestId || pendingStartToken != token) return@Runnable
+                if (preemptGate.onTimeout(token)) {
+                    pendingStart = null
+                    pendingStartToken = 0L
+                    pendingStartService = null
+                    pendingStartSameRecognizer = false
+                    pendingStartTarget = null
+                    pendingStartTargetKey = ""
+                    terminalReleasedToken = 0L
+                    Timber.w("Speech recognizer preempt drain timed out; failing this press closed")
+                    endSession(clearPartial = true, cancel = false, notifyDone = true, keepRecognizer = true)
+                    toast(service, service.getString(R.string.speech_engine_start_failed))
+                }
+            }
+            pendingStart = timeout
+            pendingStartToken = token
+            pendingStartService = service
+            pendingStartSameRecognizer = sameRecognizer
+            pendingStartTarget = bibiTarget
+            pendingStartTargetKey = targetKey
+            terminalReleasedToken = 0L
+            mainHandler.postDelayed(timeout, PREEMPT_SETTLE_MS)
+            // The intermediate listener has no session content callbacks. Install
+            // it before cancel() so even a fast terminal cannot hit the next user
+            // listener.
+            if (!drainListenerInstalled) {
+                installDrainListener(service, r)
+            }
+            if (hadActiveSession && !drainAlreadyInstalled) {
+                runCatching { r.cancel() }.onFailure { Timber.w(it, "cancel before drain failed") }
+            }
+        } else {
+            beginListening(service, token, sameRecognizer, bibiTarget, targetKey)
+        }
+    }
+
+    private fun beginListening(
+        service: FcitxInputMethodService,
+        token: Long,
+        sameRecognizer: Boolean,
+        bibiTarget: ComponentName?,
+        targetKey: String
+    ) {
+        if (!holding || !gate.isActive(token)) return
         try {
             val r = if (sameRecognizer && recognizer != null) {
                 Timber.i("Reusing SpeechRecognizer for %s", targetKey.ifEmpty { "system-default" })
@@ -162,23 +255,118 @@ object SystemSpeechRecognizerClient {
         } catch (t: Throwable) {
             Timber.w(t, "start failed")
             toast(service, service.getString(R.string.speech_engine_start_failed))
-            endSession(clearPartial = false, cancel = false, keepRecognizer = false)
+            // Same-target reuse avoids the known BiBi second-bind hang. A fresh
+            // instance created for a changed target can safely be discarded.
+            endSession(clearPartial = false, cancel = false, keepRecognizer = sameRecognizer)
         }
     }
 
-    fun stopHoldSession() {
-        if (!holding) return
-        holding = false
-        val token = gate.activeToken
-        val service = serviceRef ?: return
-        val timeout = Runnable {
-            if (gate.isActive(token)) {
-                endSession(clearPartial = true, cancel = true, keepRecognizer = true)
+    private fun installDrainListener(service: FcitxInputMethodService?, r: SpeechRecognizer) {
+        val epoch = ++cancelDrainEpoch
+        cancelDrainToken = epoch
+        cancelInFlightDrain = true
+        drainListenerInstalled = true
+        r.setRecognitionListener(object : RecognitionListener {
+            private fun terminal() {
+                mainHandler.post {
+                    if (!drainListenerInstalled || cancelDrainToken != epoch) return@post
+                    val token = pendingStartToken
+                    val requestId = startRequestId
+                    if (token != 0L && pendingStart != null && preemptGate.onTerminal(token)) {
+                        val nextService = pendingStartService ?: service ?: return@post
+                        val sameRecognizer = pendingStartSameRecognizer
+                        val target = pendingStartTarget
+                        val targetKey = pendingStartTargetKey
+                        cancelDrainToken = 0L
+                        cancelInFlightDrain = false
+                        drainListenerInstalled = false
+                        terminalReleasedToken = token
+                        startNow(nextService, token, requestId, sameRecognizer, target, targetKey)
+                    } else {
+                        // A terminal arriving after timeout/release settles the old
+                        // remote session, but never authorizes an expired request.
+                        cancelDrainToken = 0L
+                        cancelInFlightDrain = false
+                        drainListenerInstalled = false
+                    }
+                }
             }
-        }
-        stopTimeout = timeout
-        mainHandler.postDelayed(timeout, STOP_TIMEOUT_MS)
+
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onError(error: Int) = terminal()
+            override fun onResults(results: Bundle?) = terminal()
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+    }
+
+    private fun startNow(
+        service: FcitxInputMethodService,
+        token: Long,
+        requestId: Long,
+        sameRecognizer: Boolean,
+        bibiTarget: ComponentName?,
+        targetKey: String
+    ) {
+        if (startRequestId != requestId || pendingStartToken != token || pendingStart == null ||
+            terminalReleasedToken != token || preemptGate.isPending(token) ||
+            !holding || !gate.isActive(token)
+        ) return
+
+        pendingStart?.let { mainHandler.removeCallbacks(it) }
+        pendingStart = null
+        pendingStartToken = 0L
+        pendingStartService = null
+        pendingStartSameRecognizer = false
+        pendingStartTarget = null
+        pendingStartTargetKey = ""
+        terminalReleasedToken = 0L
+        beginListening(service, token, sameRecognizer, bibiTarget, targetKey)
+    }
+
+    /** Returns whether a waiting start was cancelled; the old drain listener survives. */
+    private fun cancelPendingStart(): Boolean {
+        val token = pendingStartToken
+        val wasPending = pendingStart != null && token != 0L
+        pendingStart?.let { mainHandler.removeCallbacks(it) }
+        pendingStart = null
+        pendingStartToken = 0L
+        pendingStartService = null
+        pendingStartSameRecognizer = false
+        pendingStartTarget = null
+        pendingStartTargetKey = ""
+        terminalReleasedToken = 0L
+        if (token != 0L) preemptGate.cancel(token)
+        startRequestId++
+        return wasPending
+    }
+
+    fun stopHoldSession() {
+        val service = serviceRef ?: recognizerOwner
         runOnMain(service) {
+            // A press released while waiting for a prior remote terminal must be
+            // cancelled even though stopListening() was never called for it.
+            if (pendingStart != null) {
+                holding = false
+                cancelPendingStart()
+                endSession(clearPartial = true, cancel = false, notifyDone = true, keepRecognizer = true)
+                return@runOnMain
+            }
+            if (!holding) return@runOnMain
+            holding = false
+            val token = gate.activeToken
+            if (service == null) return@runOnMain
+            val timeout = Runnable {
+                if (gate.isActive(token)) {
+                    endSession(clearPartial = true, cancel = true, keepRecognizer = true)
+                }
+            }
+            stopTimeout = timeout
+            mainHandler.postDelayed(timeout, STOP_TIMEOUT_MS)
             if (!gate.isActive(token)) return@runOnMain
             runCatching { recognizer?.stopListening() }.onFailure {
                 Timber.w(it, "stopListening failed")
@@ -193,16 +381,19 @@ object SystemSpeechRecognizerClient {
         val previous = editorGeneration.currentGeneration
         val current = editorGeneration.onStartInput(info.asEditorIdentity(), restarting)
         if (current != previous) {
+            cancelPendingStart()
             endSession(clearPartial = true, cancel = true, keepRecognizer = true)
         }
     }
 
     internal fun onFinishInput() {
         editorGeneration.onFinishInput()
+        cancelPendingStart()
         endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
     internal fun onEditorAction() {
+        cancelPendingStart()
         endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
@@ -211,11 +402,13 @@ object SystemSpeechRecognizerClient {
     }
 
     internal fun onInputViewHidden() {
+        cancelPendingStart()
         endSession(clearPartial = true, cancel = true, keepRecognizer = true)
     }
 
     internal fun onServiceDestroyed(service: FcitxInputMethodService) {
         if (serviceRef === service || recognizerOwner === service) {
+            cancelPendingStart()
             endSession(clearPartial = true, cancel = true, notifyDone = true, keepRecognizer = false)
             destroyRecognizer(service)
         }
@@ -251,6 +444,15 @@ object SystemSpeechRecognizerClient {
 
             override fun onError(error: Int) {
                 if (!gate.isActive(token)) return
+                if (error == SpeechRecognizer.ERROR_CLIENT && !notifiedStart && !sessionHadAudibleRms) {
+                    // A vendor can dispatch the previous session's cancel error
+                    // after this listener is installed. Fail closed; do not
+                    // cancel recursively or risk starting another transaction.
+                    Timber.w("Ignoring pre-ready ERROR_CLIENT as a possible late cancel callback")
+                    endSession(clearPartial = true, cancel = false, keepRecognizer = true)
+                    toast(service, service.getString(R.string.speech_engine_start_failed))
+                    return
+                }
                 val noAudioError = SystemSpeechRecognizerSupport.isMutedAudioFailure(
                     error,
                     sessionHadAudibleRms
@@ -278,9 +480,10 @@ object SystemSpeechRecognizerClient {
                 } else {
                     service.getString(res)
                 }
-                // Keep the recognizer bound on ordinary errors; the next press
-                // reuses the service instead of triggering a fresh bind.
-                endSession(clearPartial = true, cancel = false, keepRecognizer = true)
+                // Only selected failures justify cancel. ERROR_CLIENT may itself
+                // be the delayed callback from an earlier cancel request.
+                val shouldCancel = SystemSpeechRecognizerSupport.shouldCancelAfterError(error)
+                endSession(clearPartial = true, cancel = shouldCancel, keepRecognizer = true)
                 toast(service, message)
             }
 
@@ -378,6 +581,9 @@ object SystemSpeechRecognizerClient {
         recognizer = null
         recognizerTargetKey = null
         recognizerOwner = null
+        cancelInFlightDrain = false
+        cancelDrainToken = 0L
+        drainListenerInstalled = false
         if (old != null) {
             runOnMain(owner) {
                 runCatching { old.cancel() }
@@ -394,9 +600,11 @@ object SystemSpeechRecognizerClient {
     ) {
         val hasSession = serviceRef != null || holding || gate.activeToken != 0L || partialShown
         val destroyNow = !keepRecognizer && recognizer != null
+        cancelPendingStart()
         if (!hasSession && !destroyNow) return
         val oldService = serviceRef ?: recognizerOwner
         val oldRecognizer = recognizer
+        val wasDrainListenerInstalled = drainListenerInstalled
         gate.end()
         holding = false
         stopTimeout?.let { mainHandler.removeCallbacks(it) }
@@ -410,6 +618,9 @@ object SystemSpeechRecognizerClient {
             recognizer = null
             recognizerTargetKey = null
             recognizerOwner = null
+            cancelInFlightDrain = false
+            cancelDrainToken = 0L
+            drainListenerInstalled = false
         }
         runOnMain(oldService) {
             if (partial != null) {
@@ -417,7 +628,10 @@ object SystemSpeechRecognizerClient {
                 runCatching { partial.finishComposingText() }
             }
             oldRecognizer?.let { r ->
-                if (cancel) runCatching { r.cancel() }
+                if (cancel) {
+                    if (keepRecognizer && !wasDrainListenerInstalled) installDrainListener(oldService, r)
+                    if (!wasDrainListenerInstalled || !keepRecognizer) runCatching { r.cancel() }
+                }
                 if (destroyNow) runCatching { r.destroy() }
             }
             // If a newer session already started, do not hide its overlay.
