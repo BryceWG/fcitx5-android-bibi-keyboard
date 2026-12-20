@@ -58,8 +58,21 @@ object SystemSpeechRecognizerClient {
     private var partialConnection: InputConnection? = null
     private var partialShown = false
     private var notifiedStart = false
+    private var sessionHadAudibleRms = false
+
+    /**
+     * BiBi is not the system-default recognition service, so Android may silence
+     * its background AudioRecord (AppOps OP_RECORD_AUDIO / idle uid). Once we see
+     * a ready-but-silent session, remember it and route later space gestures to
+     * the AIDL engine (which records in Fcitx's foreground IME process).
+     */
+    @Volatile
+    private var aidlFallbackRecommended = false
+
     private var stopTimeout: Runnable? = null
     private var readyTimeout: Runnable? = null
+
+    internal fun isAidlFallbackRecommended(): Boolean = aidlFallbackRecommended
 
     fun startHoldSession(service: FcitxInputMethodService) {
         runOnMain(service) { startOnMain(service) }
@@ -114,6 +127,7 @@ object SystemSpeechRecognizerClient {
         partialConnection = null
         partialShown = false
         notifiedStart = false
+        sessionHadAudibleRms = false
 
         // A long-press voice gesture does not commit Fcitx preedit. Commit it once
         // before we start writing raw composing text through InputConnection;
@@ -221,6 +235,9 @@ object SystemSpeechRecognizerClient {
 
             override fun onRmsChanged(rmsdB: Float) {
                 if (!gate.isActive(token)) return
+                if (SystemSpeechRecognizerSupport.isAudibleRms(rmsdB)) {
+                    sessionHadAudibleRms = true
+                }
                 runCatching {
                     VoiceOverlayUiBridge.onAmplitude?.invoke(
                         SystemSpeechRecognizerSupport.amplitudeFromRms(rmsdB)
@@ -234,6 +251,27 @@ object SystemSpeechRecognizerClient {
 
             override fun onError(error: Int) {
                 if (!gate.isActive(token)) return
+                val noAudioError = SystemSpeechRecognizerSupport.isMutedAudioFailure(
+                    error,
+                    sessionHadAudibleRms
+                )
+                if (noAudioError) {
+                    aidlFallbackRecommended = true
+                    val canFallbackNow = holding && VoiceInputClient.canStartAidlFallback(service)
+                    endSession(
+                        clearPartial = true,
+                        cancel = canFallbackNow,
+                        notifyDone = !canFallbackNow,
+                        keepRecognizer = true
+                    )
+                    if (canFallbackNow && VoiceInputClient.startAidlFallbackSession(service)) {
+                        toast(service, service.getString(R.string.voice_input_fallback_muted_to_external))
+                        return
+                    }
+                    runCatching { VoiceOverlayUiBridge.onDone?.invoke() }
+                    toast(service, service.getString(R.string.speech_error_no_mic_data))
+                    return
+                }
                 val res = SystemSpeechRecognizerSupport.errorMessageRes(error)
                 val message = if (res == R.string.speech_error_generic) {
                     service.getString(res, error)

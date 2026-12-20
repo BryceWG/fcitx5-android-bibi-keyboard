@@ -208,12 +208,14 @@
     <string name="voice_input_engine_system">BiBi / Yanxi via SpeechRecognizer (prefer BiBi)</string>
     <string name="voice_input_fallback_to_system">BiBi / Yanxi AIDL unavailable; using SpeechRecognizer</string>
     <string name="voice_input_fallback_to_external">SpeechRecognizer unavailable; using BiBi / Yanxi AIDL</string>
+    <string name="voice_input_fallback_muted_to_external">BiBi microphone was muted in the background; using BiBi / Yanxi AIDL instead</string>
     <string name="voice_input_no_engine_available">No voice input engine is available. Install or update BiBi Keyboard / Yanxi, or enable a system speech recognition service.</string>
     <string name="speech_engine_unavailable">No system speech recognition service is available</string>
     <string name="speech_engine_start_failed">Failed to start system speech recognition</string>
     <string name="speech_need_mic_permission">Microphone permission is required for voice input</string>
     <string name="speech_error_network">Speech recognition network error</string>
     <string name="speech_error_no_match">Didn\'t catch that; please try again</string>
+    <string name="speech_error_no_mic_data">No microphone data: BiBi may be muted while in the background. Keep BiBi in the foreground or use the AIDL voice engine.</string>
     <string name="speech_error_busy">Speech recognition service is busy; try again later</string>
     <string name="speech_error_permission">Microphone permission is missing (check this app and BiBi/Yanxi)</string>
     <string name="speech_error_audio">Speech recognition audio error</string>

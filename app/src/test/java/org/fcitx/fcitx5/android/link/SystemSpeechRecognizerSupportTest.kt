@@ -17,6 +17,42 @@ class SystemSpeechRecognizerSupportTest {
     }
 
     @Test
+    fun audibleRmsDistinguishesMutedCapture() {
+        assertTrue(!SystemSpeechRecognizerSupport.isAudibleRms(-2f))
+        assertTrue(!SystemSpeechRecognizerSupport.isAudibleRms(-1.8f))
+        assertTrue(SystemSpeechRecognizerSupport.isAudibleRms(-1.5f))
+        assertTrue(SystemSpeechRecognizerSupport.isAudibleRms(0f))
+    }
+
+    @Test
+    fun mutedAudioFailureOnlyMatchesSilentNoAudioErrors() {
+        assertTrue(
+            SystemSpeechRecognizerSupport.isMutedAudioFailure(SpeechRecognizer.ERROR_NO_MATCH, false)
+        )
+        assertTrue(
+            SystemSpeechRecognizerSupport.isMutedAudioFailure(
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                false
+            )
+        )
+        assertTrue(
+            SystemSpeechRecognizerSupport.isMutedAudioFailure(SpeechRecognizer.ERROR_AUDIO, false)
+        )
+        assertTrue(
+            !SystemSpeechRecognizerSupport.isMutedAudioFailure(SpeechRecognizer.ERROR_NO_MATCH, true)
+        )
+        assertTrue(
+            !SystemSpeechRecognizerSupport.isMutedAudioFailure(SpeechRecognizer.ERROR_NETWORK, false)
+        )
+        assertTrue(
+            !SystemSpeechRecognizerSupport.isMutedAudioFailure(
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+                false
+            )
+        )
+    }
+
+    @Test
     fun errorCodesMapToStableMessages() {
         assertEquals(
             R.string.speech_error_network,

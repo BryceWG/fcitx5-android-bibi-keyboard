@@ -208,12 +208,14 @@
     <string name="voice_input_engine_system">BiBi / 言犀（SpeechRecognizer 标准接口，优先 BiBi）</string>
     <string name="voice_input_fallback_to_system">BiBi / 言犀 AIDL 不可用，已改用 SpeechRecognizer</string>
     <string name="voice_input_fallback_to_external">SpeechRecognizer 不可用，已改用 BiBi / 言犀 AIDL</string>
+    <string name="voice_input_fallback_muted_to_external">BiBi 后台被系统静音，已自动改用 AIDL 语音输入</string>
     <string name="voice_input_no_engine_available">没有可用的语音输入引擎，请安装或更新 BiBi Keyboard / 言犀，或启用系统语音识别服务</string>
     <string name="speech_engine_unavailable">当前设备没有可用的系统语音识别服务</string>
     <string name="speech_engine_start_failed">系统语音识别启动失败</string>
     <string name="speech_need_mic_permission">语音输入需要麦克风权限</string>
     <string name="speech_error_network">语音识别网络错误</string>
     <string name="speech_error_no_match">没有听清，请重试</string>
+    <string name="speech_error_no_mic_data">未收到麦克风数据：BiBi 在后台可能被系统静音，请保持 BiBi 前台或改用 AIDL 语音输入</string>
     <string name="speech_error_busy">语音识别服务忙碌中，请稍后再试</string>
     <string name="speech_error_permission">麦克风权限不足（请检查本应用和 BiBi/言犀的麦克风权限）</string>
     <string name="speech_error_audio">语音识别音频错误</string>

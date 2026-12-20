@@ -22,6 +22,8 @@ object VoiceInputClient {
     private var activeEngine: VoiceInputEngine? = null
     @Volatile
     private var activeFallback: Boolean = false
+    @Volatile
+    private var stickyFallbackToastShown: Boolean = false
 
     fun startHoldSession(service: FcitxInputMethodService) {
         if (isHolding()) return
@@ -34,7 +36,21 @@ object VoiceInputClient {
         val selected = AppPrefs.getInstance().keyboard.voiceInputEngine.getValue()
         val recognizerAvailable = SystemSpeechRecognizerClient.isAvailable(service)
         val externalAvailable = AsrkbSpeechClient.isAvailable(service)
-        val route = VoiceInputRouting.resolve(selected, recognizerAvailable, externalAvailable)
+        // BiBi running in the background is silenced by Android's while-in-use
+        // AppOps/audio policy (SpeechRecognizer sessions then get zero-filled
+        // audio). After detecting that, prefer AIDL, where Fcitx itself records
+        // in the foreground IME process.
+        val stickyAidlFallback = selected == VoiceInputEngine.SystemSpeechRecognizer &&
+            externalAvailable &&
+            SystemSpeechRecognizerClient.isAidlFallbackRecommended()
+        val route = if (stickyAidlFallback) {
+            VoiceInputRoute(
+                primary = VoiceInputEngine.ExternalAsrkb,
+                fallback = if (recognizerAvailable) VoiceInputEngine.SystemSpeechRecognizer else null
+            )
+        } else {
+            VoiceInputRouting.resolve(selected, recognizerAvailable, externalAvailable)
+        }
 
         if (route == null) {
             Timber.i(
@@ -56,13 +72,21 @@ object VoiceInputClient {
         activeEngine = route.primary
         activeFallback = route.primary != selected
         if (activeFallback) {
-            Timber.i("Selected %s unavailable; delegating to %s", selected, route.primary)
-            val message = if (route.primary == VoiceInputEngine.SystemSpeechRecognizer) {
-                R.string.voice_input_fallback_to_system
+            if (stickyAidlFallback) {
+                Timber.i("SpeechRecognizer audio was muted; using AIDL engine")
+                if (!stickyFallbackToastShown) {
+                    stickyFallbackToastShown = true
+                    toast(service, service.getString(R.string.voice_input_fallback_muted_to_external))
+                }
             } else {
-                R.string.voice_input_fallback_to_external
+                Timber.i("Selected %s unavailable; delegating to %s", selected, route.primary)
+                val message = if (route.primary == VoiceInputEngine.SystemSpeechRecognizer) {
+                    R.string.voice_input_fallback_to_system
+                } else {
+                    R.string.voice_input_fallback_to_external
+                }
+                toast(service, service.getString(message))
             }
-            toast(service, service.getString(message))
         }
 
         when (route.primary) {
@@ -78,6 +102,26 @@ object VoiceInputClient {
 
     fun isHolding(): Boolean =
         AsrkbSpeechClient.isHolding() || SystemSpeechRecognizerClient.isHolding()
+
+    internal fun canStartAidlFallback(service: FcitxInputMethodService): Boolean =
+        !AsrkbSpeechClient.isHolding() &&
+            hasMicPermission(service) &&
+            AsrkbSpeechClient.isAvailable(service)
+
+    /**
+     * Called from SystemSpeechRecognizerClient.onError when a ready session
+     * produced no audible RMS (BiBi muted in background). The SpeechRecognizer
+     * session has just been ended and its overlay is still visible, so start
+     * the AIDL engine for the remainder of the same long-press.
+     */
+    internal fun startAidlFallbackSession(service: FcitxInputMethodService): Boolean {
+        if (isHolding()) return false
+        if (!hasMicPermission(service) || !AsrkbSpeechClient.isAvailable(service)) return false
+        activeEngine = VoiceInputEngine.ExternalAsrkb
+        activeFallback = true
+        AsrkbSpeechClient.startHoldSession(service)
+        return true
+    }
 
     internal fun onServiceDestroyed(service: FcitxInputMethodService) {
         AsrkbSpeechClient.onServiceDestroyed(service)
