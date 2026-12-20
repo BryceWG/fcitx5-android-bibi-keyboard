@@ -8,8 +8,19 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+### Added
+- Sync official `fcitx5-android/fcitx5-android` master `43ce62a6` (PR #11): `zh_*_#Hans/Hant` locale fallback, flexible backup zip import, combination-key metaState emulation, theme color fallback, popup dismissal on gesture cancel, overlay message support from fcitx5 master, and BaseKeyboard touch-event dispatch refactor.
+- fcitx5/libime/chinese-addons/prebuilt and plugin submodule updates (fcitx5 `1e005518`, libime `ecd23795`, fcitx5-chinese-addons `19f06898`, prebuilt `3f987c60`).
+- Add [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) documenting fork invariants, conflict hotspots, sync procedure and post-merge audit; scheduled upstream sync now tracks both official `fcitx5-android` and BryceWG upstream.
+
+### Fixed
+- `AdvancedSettingsFragment` coroutine cancellation, `lastKnownConfig` Configuration copy, theme `styledColorOrDefault` crash fallback, and popup cancellation behavior from official upstream.
+
 ### Changed
-- Sync official `fcitx5-android/fcitx5-android` master `43ce62a6` (PR #11): locale fallback for `zh_*_#Hans/Hant`, flexible backup zip import, combination-key metaState emulation, theme color fallbacks, popup dismissal on gesture cancel, build metadata cleanup, and fcitx5/libime/chinese-addons/prebuilt submodule updates; dependency toolchain now AGP 9.5.3 / Kotlin 2.4.21 / Gradle 9.9.3. See [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+- Build toolchain: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.13, serialization 1.13.0, lifecycle 2.11.1, Gradle wrapper 9.9.3.
+- Preserve all fork voice/AIDL/P2 changes: `FcitxInputMethodService` clipboard bridge, `BaseKeyboard` voice gestures, `VERSION`-file build version, Windows Boost include fallback.
 
 ## [0.3.0] - 2026-12-20
 

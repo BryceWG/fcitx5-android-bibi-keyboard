@@ -42,7 +42,7 @@ You can also download the **latest CI build** on our Jeninks server: [![build st
 
 In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-contrib/fcitx5-macos), [iOS](https://github.com/fcitx-contrib/fcitx5-ios), [HarmonyOS](https://github.com/fcitx-contrib/fcitx5-harmony), [ChromeOS](https://github.com/fcitx-contrib/fcitx5-chrome), [Windows](https://github.com/fcitx-contrib/fcitx5-windows); or [try Fcitx5 in the browser](https://fcitx-contrib.github.io/online/index.html)
 
-## BibiKeyboard fork — P2 speech/AIDL hardening (0.3.0)
+## BibiKeyboard fork — P2 speech/AIDL hardening + official upstream sync (0.4.0)
 
 This fork targets BiBi's voice `RecognitionService` / AIDL engine. Release
 `0.3.0` adds P2 hardening on top of the device-confirmed 0.2.2 behavior
@@ -64,6 +64,12 @@ Release notes: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md) ·
 [CHANGELOG.md](CHANGELOG.md) · [PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8).
 Release APKs are built by CI only. P2 timing/lifecycle paths still require
 manual device verification; see the release notes for known limitations.
+
+Release `0.4.0` additionally syncs official `fcitx5-android/fcitx5-android`
+master `43ce62a6` (PR #11) with all app fixes/small features, updated
+fcitx5/libime/chinese-addons/prebuilt submodules, and the toolchain upgrade
+AGP 9.5.3 / Kotlin 2.4.21 / Gradle 9.9.3 while keeping every fork
+voice/AIDL/P2 customization. See [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md).
 
 ## Project status
 
