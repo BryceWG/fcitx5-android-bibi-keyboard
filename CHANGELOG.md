@@ -8,6 +8,9 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+### Changed
+- Sync official `fcitx5-android/fcitx5-android` master `43ce62a6` (PR #11): locale fallback for `zh_*_#Hans/Hant`, flexible backup zip import, combination-key metaState emulation, theme color fallbacks, popup dismissal on gesture cancel, build metadata cleanup, and fcitx5/libime/chinese-addons/prebuilt submodule updates; dependency toolchain now AGP 9.5.3 / Kotlin 2.4.21 / Gradle 9.9.3. See [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
