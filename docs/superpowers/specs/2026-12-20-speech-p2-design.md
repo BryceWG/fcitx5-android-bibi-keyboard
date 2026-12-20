@@ -11,6 +11,7 @@ Preserve the verified BiBi 4.7.1-sui.2 + Fcitx 0.2.2 voice path while preventing
 - Cancel appropriate framework errors while retaining the recognizer to avoid BiBi's known second-bind hang.
 - Time out AIDL binds that never connect after 5 seconds, and cancel pending binds on release/editor lifecycle.
 - Make holding reflect only the active engine, with OR fallback while engine is unknown.
+- Cancel a pending primary AIDL bind when a different engine is selected or the input view is hidden; reject stale AIDL partial/final callbacks by session/editor generation before composing or committing.
 
 ## Non-goals
 
