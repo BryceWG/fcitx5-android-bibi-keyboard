@@ -153,8 +153,8 @@ object SystemSpeechRecognizerClient {
         val drainAlreadyInstalled = drainListenerInstalled
 
         // Invalidate any previous press before replacing its session/listener.
-        // A drain listener, if already installed, remains in place so the old
-        // remote terminal can release the newest waiting request.
+        // A drain listener stays bound to its original request; only that
+        // request can be released by this cancel operation's terminal callback.
         cancelPendingStart()
 
         // A drain listener must own terminal callbacks before cancel() is sent.
