@@ -166,6 +166,8 @@ build-graph/environment issue, not a change from this feature.
   downloaded into `dist/`.
 - GitHub Release: `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.2.0`
   (asset `Fcitx5-BibiKeyboard-0.2.0-test-arm64-v8a.apk`).
+- Superseded by `v0.2.1` (SpeechRecognizer reuse fix for BiBi 4.7.1's second
+  bind hang); see `2026-12-19-speech-recognizer-rebind-hang.md`.
 - ABI: `arm64-v8a`
 - `apksigner verify --print-certs`: certificate SHA-256
   `5680202e2ba174362f49f12be0fa9e1babf31677e653f7a92b90348eea07d007`
