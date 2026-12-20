@@ -4,7 +4,7 @@
 
 [English](README.md) | 简体中文
 
-## BibiKeyboard 分支 — 这个分支解决了哪些痛点？
+## BibiKeyboard 分支 — 这个分支解决了哪些痛点？（含 0.4.0 官方上游同步）
 
 本分支（[Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard)）基于上游 Fcitx5-Android，补充了在 Android/MIUI 上将 Fcitx 与 BiBi Keyboard 搭配使用时所需的语音/AIDL 行为。它针对三个真机痛点：
 
@@ -13,6 +13,8 @@
 3. **语音回退与拼音回归风险**：本分支保留已在真机上确认的 0.2.2 行为（SpeechRecognizer 复用、音频静音时回退 AIDL、拼音输入正常），并抽取纯门控（pure gates）与测试，防止错误取消策略、过期回调、drain waiter 归属和路由清理发生回归。
 
 范围与验证：0.3.0 的验证包括 65 个针对性的 JVM 测试（0 failures / 0 errors）、PR #8 的全部 CI 检查，以及仅由 CI 产出的 arm64-v8a APK（versionName 0.3.0、测试签名、全部 24 个原生库与 CI 0.2.2 相同）。请**不要**使用本地构建的 release APK：此前 0.2.2 在本地重新编译原生库后启动即崩溃，因此发布产物必须来自 CI。P2 加固中的设备时序/生命周期路径仍需在真机上手动验证；参见 [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md)、[CHANGELOG.md](CHANGELOG.md)、[PR #8](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/8) 和 [PR #9](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/pull/9)。
+
+0.4.0 额外全量同步官方 `fcitx5-android/fcitx5-android` master `43ce62a6`（PR #11）：全部应用层修复/小特性、fcitx5/libime/chinese-addons/prebuilt 子模块更新，以及 AGP 9.5.3 / Kotlin 2.4.21 / Gradle 9.9.3 工具链升级；fork 的语音/AIDL/P2 定制全部保留。详见 [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md)。
 
 上游同步：本 fork 现在同时跟踪官方 `fcitx5-android/fcitx5-android` 与 `BryceWG/fcitx5-android-bibi-keyboard`；当前审计、fork 定制不变量、冲突热点与合并流程见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。
 
