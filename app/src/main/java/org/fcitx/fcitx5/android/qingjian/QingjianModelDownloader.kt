@@ -3,6 +3,7 @@
  */
 package org.fcitx.fcitx5.android.qingjian
 
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -21,8 +22,13 @@ class QingjianModelDownloader(
     ),
 ) {
 
-    fun install(model: QingjianModel, onProgress: (downloaded: Long, total: Long) -> Unit) {
+    fun install(
+        model: QingjianModel,
+        cancelled: () -> Boolean = { false },
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ) {
         if (QingjianModelStore.isInstalled(userDir, model)) return
+        checkCancelled(cancelled)
         val work = File(QingjianModelStore.modelsDir(userDir), ".${model.id}.download")
         work.deleteRecursively()
         work.mkdirs()
@@ -31,25 +37,34 @@ class QingjianModelDownloader(
             var downloaded = 0L
             for (part in model.parts) {
                 val partFile = File(work, part.name)
-                val count = downloadPart(model, part, partFile, archive, downloaded, model.bytes, onProgress)
+                val count = downloadPart(
+                    model, part, partFile, archive, downloaded, model.bytes, cancelled, onProgress
+                )
                 downloaded += count
+                checkCancelled(cancelled)
             }
             val archiveHash = sha256(archive)
             require(archiveHash == model.sha256) { "archive checksum mismatch for ${model.id}" }
+            checkCancelled(cancelled)
             val extracted = File(work, "extract")
             archive.inputStream().use { QingjianTarGz.extract(it, extracted) }
-            val target = QingjianModelStore.modelDir(userDir, model.id)
-            target.deleteRecursively()
-            target.mkdirs()
-            extracted.listFiles()?.filter { it.isFile }?.forEach { file ->
-                val destination = File(target, file.name)
-                if (!file.renameTo(destination)) {
-                    file.copyTo(destination, overwrite = true)
-                    file.delete()
-                }
-            }
-            require(QingjianModelStore.isInstalled(userDir, model)) {
+            require(QingjianModelStore.hasRequiredFiles(model, extracted)) {
                 "model files missing after extracting ${model.id}"
+            }
+            checkCancelled(cancelled)
+            val target = QingjianModelStore.modelDir(userDir, model.id)
+            val backup = File(QingjianModelStore.modelsDir(userDir), ".${model.id}.old")
+            backup.deleteRecursively()
+            if (target.exists() && !target.renameTo(backup)) {
+                target.deleteRecursively()
+            }
+            if (!extracted.renameTo(target)) {
+                extracted.copyRecursively(target, overwrite = true)
+                extracted.deleteRecursively()
+            }
+            backup.deleteRecursively()
+            require(QingjianModelStore.isInstalled(userDir, model)) {
+                "model files missing after installing ${model.id}"
             }
             onProgress(model.bytes, model.bytes)
         } finally {
@@ -64,13 +79,15 @@ class QingjianModelDownloader(
         archive: File,
         alreadyDownloaded: Long,
         total: Long,
+        cancelled: () -> Boolean,
         onProgress: (Long, Long) -> Unit,
     ): Long {
         var lastError: Exception? = null
         for (host in hosts) {
             val url = "$host/${model.tag}/${part.name}"
             try {
-                download(url, partFile) { read ->
+                checkCancelled(cancelled)
+                download(url, partFile, cancelled) { read ->
                     onProgress(alreadyDownloaded + read, total)
                 }
                 if (sha256(partFile) != part.sha256) {
@@ -82,6 +99,9 @@ class QingjianModelDownloader(
                 val size = partFile.length()
                 partFile.delete()
                 return size
+            } catch (error: CancellationException) {
+                partFile.delete()
+                throw error
             } catch (error: Exception) {
                 lastError = error
                 partFile.delete()
@@ -90,7 +110,7 @@ class QingjianModelDownloader(
         throw lastError ?: IllegalStateException("cannot download ${part.name}")
     }
 
-    private fun download(url: String, target: File, onRead: (Long) -> Unit) {
+    private fun download(url: String, target: File, cancelled: () -> Boolean, onRead: (Long) -> Unit) {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -105,6 +125,7 @@ class QingjianModelDownloader(
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
+                        checkCancelled(cancelled)
                         val count = input.read(buffer)
                         if (count < 0) break
                         if (count > 0) {
@@ -118,6 +139,10 @@ class QingjianModelDownloader(
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun checkCancelled(cancelled: () -> Boolean) {
+        if (cancelled()) throw CancellationException("model download cancelled")
     }
 
     private fun sha256(file: File): String {

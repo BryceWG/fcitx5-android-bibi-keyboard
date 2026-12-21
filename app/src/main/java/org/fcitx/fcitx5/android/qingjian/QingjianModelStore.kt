@@ -38,14 +38,15 @@ object QingjianModelStore {
 
     fun modelDir(userDir: File, id: String): File = File(modelsDir(userDir), id)
 
-    fun isInstalled(userDir: File, model: QingjianModel): Boolean {
-        val dir = modelDir(userDir, model.id)
-        return when (model.kind) {
-            "tongbian" -> dir.listFiles()?.any { it.isFile && it.extension == "qjm" } == true
-            "zhiyi" -> listOf("model.safetensors", "config.json", "tokenizer.json", "unified_vocab.json")
-                .all { File(dir, it).isFile }
-            else -> false
-        }
+    fun isInstalled(userDir: File, model: QingjianModel): Boolean =
+        hasRequiredFiles(model, modelDir(userDir, model.id))
+
+    /** Checks a model directory before it is swapped into the live `models/<id>` path. */
+    fun hasRequiredFiles(model: QingjianModel, dir: File): Boolean = when (model.kind) {
+        "tongbian" -> dir.listFiles()?.any { it.isFile && it.extension == "qjm" } == true
+        "zhiyi" -> listOf("model.safetensors", "config.json", "tokenizer.json", "unified_vocab.json")
+            .all { File(dir, it).isFile }
+        else -> false
     }
 
     fun readScheme(userDir: File): String {

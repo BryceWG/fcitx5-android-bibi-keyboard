@@ -1,6 +1,7 @@
 package org.fcitx.fcitx5.android.qingjian
 
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -113,6 +114,40 @@ class QingjianModelDownloaderTest {
             assertThrows(Exception::class.java) {
                 QingjianModelDownloader(user, listOf("http://127.0.0.1:${server.address.port}"))
                     .install(model) { _, _ -> }
+            }
+            assertFalse(QingjianModelStore.isInstalled(user, model))
+            assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.download").exists())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun cancelledDownloadDoesNotInstall() {
+        val payload = archive()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/tag/part1") { exchange ->
+            exchange.sendResponseHeaders(200, payload.size.toLong())
+            exchange.responseBody.use { it.write(payload) }
+        }
+        server.start()
+        try {
+            val user = Files.createTempDirectory("qj-download-cancel").toFile()
+            val model = QingjianModel(
+                id = "zhiyi-cancel",
+                tag = "tag",
+                kind = "zhiyi",
+                tier = "saver",
+                title = "测试",
+                summary = "s",
+                bytes = payload.size.toLong(),
+                sha256 = sha256(payload),
+                parts = listOf(QingjianModelPart("part1", payload.size.toLong(), sha256(payload))),
+            )
+            var sawProgress = false
+            assertThrows(CancellationException::class.java) {
+                QingjianModelDownloader(user, listOf("http://127.0.0.1:${server.address.port}"))
+                    .install(model, cancelled = { sawProgress }) { _, _ -> sawProgress = true }
             }
             assertFalse(QingjianModelStore.isInstalled(user, model))
             assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.download").exists())

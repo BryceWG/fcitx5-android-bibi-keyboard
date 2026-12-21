@@ -12,6 +12,7 @@ import androidx.preference.Preference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
@@ -141,7 +142,7 @@ class QingjianModelsFragment : PaddingPreferenceFragment() {
         job = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    downloader.install(model) { done, total ->
+                    downloader.install(model, cancelled = { !isActive }) { done, total ->
                         val percent = if (total <= 0) 0 else (done * 100 / total).toInt()
                         val summary = appContext.getString(
                             R.string.qingjian_models_downloading,
