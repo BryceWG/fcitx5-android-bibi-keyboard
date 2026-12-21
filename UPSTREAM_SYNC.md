@@ -43,6 +43,16 @@
 - `lib/fcitx5-chinese-addons/src/main/cpp/CMakeLists.txt`：Windows 下 Boost ABI include 的 fallback（保留）
 - `README.md` / `README_ZH.md`：fork 痛点与 P2 说明
 
+### 2.3 青简本地模型（知意 / 含章·通变）
+
+- `third_party/qingjian/`：git subtree 固定的青简源码；只保留 `qingjian-predict` 改用 rustls 的 2 行构建补丁，详见 `docs/qingjian/UPSTREAM.md`。
+- `lib/qingjian/rust/`：新 Rust bridge crate（C ABI，进程内调用青简 Linux Router）；不引用 fcitx/Android UI。
+- `lib/qingjian/src/main/cpp/`：从青简 Linux fcitx5 插件移植的 native addon；IPC 改为进程内 C ABI，数据路径改为 fcitx `StandardPaths`。
+- `lib/qingjian/data/`、`tools/fetch-qingjian-data.sh`：按 SHA-256 固定的词库/语言模型；大文件不入库。
+- 宿主最小改动：`SurroundingText` 能力与 JNI（`CapabilityFlag.kt`、`Fcitx.kt`、`FcitxAPI.kt`、`androidfrontend*`、`native-lib.cpp`、`FcitxInputMethodService.kt`）、`INTERNET` 权限、`qingjian` 模型设置页（`app/.../qingjian/`、`ui/main/settings/qingjian/`、`SettingsRoute.kt`、`MainFragment.kt`）。
+- 模型配置 `model.json` 由宿主写入 `extData/data/qingjian/`；模型下载到 `downloads/models/<id>/`。切换模型会重启 fcitx。
+- 不修改 `applicationId`、语音/AIDL、剪贴板桥、SyncClipboard 插件与 `packages`/`queries` 中既有项。
+
 ## 3. 冲突热点清单（未来同步时优先检查）
 
 | 文件/区域 | Fork 侧内容 | 处理规则 |
