@@ -59,7 +59,7 @@ jobs:
         run: python3 scripts/test_auto_release.py
 
       - name: Qingjian bridge tests
-        run: cargo test --test protocol --manifest-path lib/qingjian/rust/Cargo.toml
+        run: cargo test --manifest-path lib/qingjian/rust/Cargo.toml
 
       - name: Unit tests
         # ThemeSerializationTest.version2 is a pre-existing baseline failure

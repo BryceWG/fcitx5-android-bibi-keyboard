@@ -104,7 +104,10 @@ impl Bridge {
         if context.is_empty() || context.len() > 64 {
             return None;
         }
-        let generation = body.get("generation")?.as_u64().filter(|value| *value > 0)?;
+        let generation = body
+            .get("generation")?
+            .as_u64()
+            .filter(|value| *value > 0)?;
         let session = self.sessions.get(&local)?;
         if session.identity.is_some() {
             return None;
@@ -228,7 +231,10 @@ pub extern "C" fn qingjian_bridge_new(config: *const c_char) -> *mut QjHandle {
 /// Send one JSON request. The returned string is owned by the caller and must be released with
 /// [`qingjian_bridge_free_string`]. A null/`"null"` return means "no response".
 #[unsafe(no_mangle)]
-pub extern "C" fn qingjian_bridge_request(handle: *mut QjHandle, request: *const c_char) -> *mut c_char {
+pub extern "C" fn qingjian_bridge_request(
+    handle: *mut QjHandle,
+    request: *const c_char,
+) -> *mut c_char {
     let result = catch_unwind(AssertUnwindSafe(|| {
         if handle.is_null() || request.is_null() {
             return None;

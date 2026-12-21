@@ -33,7 +33,13 @@ fn key(character: &str, virtual_key: u32) -> Value {
 
 fn opened() -> (Bridge, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
-    let mut bridge = Bridge::new(&sample_dict(), dir.path(), None, LocalModelConfig::default()).unwrap();
+    let mut bridge = Bridge::new(
+        &sample_dict(),
+        dir.path(),
+        None,
+        LocalModelConfig::default(),
+    )
+    .unwrap();
     let opened = bridge
         .request(json!({"OpenSession": {"session": 1, "app": "test", "protocol": 11}}))
         .unwrap();
@@ -84,5 +90,9 @@ fn focus_out_commits_raw_pinyin_and_resets_frame() {
         }))
         .unwrap();
     assert_eq!(response["KeyResult"]["commit"], "ni");
-    assert!(response["KeyResult"]["frame"]["candidates"]["items"].as_array().is_some_and(Vec::is_empty));
+    assert!(
+        response["KeyResult"]["frame"]["candidates"]["items"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+    );
 }
