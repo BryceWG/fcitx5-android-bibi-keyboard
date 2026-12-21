@@ -153,9 +153,13 @@ impl Router {
         self.engine.has_choice_model()
     }
 
-    /// 最近一次查询是否经过本地模型（含章·通变或知意）处理，供前端做诊断提示。
-    pub fn last_rescored(&self) -> bool {
-        self.engine.last_rescored()
+    pub fn has_generative_sentence_model(&self) -> bool {
+        self.engine.has_generative_sentence_model()
+    }
+
+    /// 最近一次查询是否有本地模型参与（重排、生成或知意选词），供前端做诊断提示。
+    pub fn last_model_used(&self) -> bool {
+        self.engine.last_model_used()
     }
 
     /// 当前生效的知意档位。

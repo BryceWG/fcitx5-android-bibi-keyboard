@@ -450,7 +450,7 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
         }
         // 本地模型参与本轮（重排或生成的整句）：首选/模型直出的候选加 ✦，设置页有图例。
         if (modelGenerated || (modelRescored && index == 0 && !text.empty())) {
-            annotation = "✦ " + annotation;
+            annotation = "✦模型 " + annotation;
         }
         list->append(std::make_unique<qingjian::Word>(text, annotation, [this, alive = alive_, watched, index, revision, identity](InputContext *ic) {
             if (*alive && ic && ic == watched.get() && ic->hasFocus() && ic->propertyFor(&sessions_)->revision == revision)

@@ -269,6 +269,9 @@ pub struct Engine {
     /// 最近一次查询的候选顺序是否经过神经重排（`rescore_paths` 置位，`query` 开头清零），写进输入日志。
     last_rescored: std::cell::Cell<bool>,
 
+    /// 最近一次查询是否有本地模型参与（重排、选词或生成），供平台层显示模型介入标记。
+    last_model_used: std::cell::Cell<bool>,
+
     /// 最近一次查询里选词模型排过这页的记录（`rerank_choices` 写，`query` 开头清零），写进输入日志。
     last_choice: std::cell::Cell<Option<input_log::ChoiceNote>>,
 
@@ -699,6 +702,7 @@ impl Engine {
             private: false,
             log_sequence: 0,
             last_rescored: std::cell::Cell::new(false),
+            last_model_used: std::cell::Cell::new(false),
             last_choice: std::cell::Cell::new(None),
             last_choice_scores: std::cell::RefCell::default(),
             corrected_alternates: std::cell::RefCell::default(),

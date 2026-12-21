@@ -391,6 +391,7 @@ impl Engine {
         }
         *self.last_choice_scores.borrow_mut() = scores;
         self.last_rescored.set(true);
+        self.last_model_used.set(true);
         self.last_choice.set(Some(ChoiceNote {
             from: whole[best].0 - whole[0].0,
             ctx: request.context.chars().count(),
