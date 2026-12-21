@@ -18,6 +18,18 @@ Upstream sync: this fork now tracks both official `fcitx5-android/fcitx5-android
 
 Developer handoff / knowledge base: [FORK_KNOWLEDGE_BASE.md](FORK_KNOWLEDGE_BASE.md) (current state, code map, invariants, tests, release and multi-terminal workflow).
 
+## Qingjian integration — source and project attribution
+
+This repository is the **BibiKeyboard fork** of fcitx5-android maintained at [Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard); upstream [fcitx5-android/fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) remains the base. The local input engine and models added here come from the Qingjian project:
+
+- **Engine/core source**: [qingjian-team/qingjian](https://github.com/qingjian-team/qingjian), pinned to commit `e5467ebc` (0.4.2-dev) and vendored under `third_party/qingjian/`. Only a two-line `rustls` build patch is applied; no Qingjian UI, keyboard, or extra input features are included.
+- **Android bridge/addon**: `lib/qingjian/rust/` (C ABI wrapping Qingjian's Linux router) and `lib/qingjian/src/main/cpp/` (thin fcitx5 addon port), both GPL-3.0-or-later.
+- **Models**: 含章·通变 and 知意 (`zhiyi-feather`, `zhiyi-flash`, `zhiyi-pumpkin`) are downloaded on demand from [qingjian-team/qingjian-models](https://github.com/qingjian-team/qingjian-models); model weights are not bundled in the APK. 通变 is GPL-3.0-or-later; 知意 is Apache-2.0.
+- **Pinned data**: the dictionary and language-model files are fetched by `tools/fetch-qingjian-data.sh` from Qingjian's v0.4.1 Android release with pinned SHA-256 checks.
+- **Fork-only voice/AIDL and clipboard work** remains from this fork; see [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+
+Build notes, licensing details and pending name/logo caveats: [docs/qingjian/README.md](docs/qingjian/README.md), [docs/qingjian/UPSTREAM.md](docs/qingjian/UPSTREAM.md), [docs/qingjian/LICENSES.md](docs/qingjian/LICENSES.md).
+
 ## Download
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
@@ -100,6 +112,7 @@ voice/AIDL/P2 customization. See [docs/releases/v0.4.0.md](docs/releases/v0.4.0.
 - Symbol and Emoji picker
 - Plugin System for loading addons from other installed apk
 - Floating candidates panel when using physical keyboard
+- Built-in Qingjian local engine with 含章·通变 and 知意 models, full pinyin and shuangpin (see [docs/qingjian/README.md](docs/qingjian/README.md))
 
 ### Planned Features
 
