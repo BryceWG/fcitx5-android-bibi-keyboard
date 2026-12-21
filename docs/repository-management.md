@@ -5,10 +5,14 @@
 | Remote | URL | Purpose |
 | --- | --- | --- |
 | `origin` | `https://github.com/Iksutuy/fcitx5-android-bibi-keyboard.git` | Fork; PRs and releases target its `master` |
+| `official` (fetch URL, not always stored as remote) | `https://github.com/fcitx5-android/fcitx5-android.git` | Official upstream; merged in `sync/official-*` PRs and checked by `upstream-sync.yml` |
 | `upstream` | `https://github.com/BryceWG/fcitx5-android-bibi-keyboard.git` | Upstream source; never force-push, only merge forward |
 
 Local `master` tracks `origin/master`. Feature branches are based on `master`
 and pushed to `origin`; every change reaches `master` through a pull request.
+The complete fork state, code map, invariants and multi-terminal handoff are in
+[`FORK_KNOWLEDGE_BASE.md`](../FORK_KNOWLEDGE_BASE.md); upstream audit and conflict
+rules are in [`UPSTREAM_SYNC.md`](../UPSTREAM_SYNC.md).
 
 ```powershell
 git fetch origin --prune
