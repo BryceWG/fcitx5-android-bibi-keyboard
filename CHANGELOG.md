@@ -8,6 +8,59 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+- expose full settings page ([908810a](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/908810a0b8ee692e09bba19f635ad6d6f4d17301))
+- download models in a foreground service ([f3f7939](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/f3f79397dd817a8739a32be39372619061e0a6dd))
+- apply Android input settings in bridge ([d012139](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/d012139f52effbd3c2435cd646b0cccaec4d5963))
+- persist input settings and download source ([ae19a7b](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/ae19a7bb48e92d3e2afa405a2378f5d0bd8f0c6f))
+- support full pinyin and shuangpin schemes ([714512d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/714512d3a93fe614b312a5863241cf74a68ab78d))
+- add local model manager ([9c94a00](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/9c94a00244241e2bc80ad678ab5f2e22a83da637))
+- expose surrounding text to addons ([d1c008d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/d1c008d8fbb7db3fe968a901bd11f309311a0a3c))
+- add built-in fcitx5 native addon ([2a2868e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/2a2868e946523beee6399169c53156dbb171e6fd))
+- add in-process router bridge ([c22ff89](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/c22ff8938b621d2a1981716b113cea96b76bc6ea))
+
+### Fixed
+- harden download cancel, failure, and permission flow ([4399834](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/4399834bc0e84a29100c2cbeb1e0c4ead64d8d2d))
+- apply zero-initial setting on input thread ([a547b72](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/a547b72e6cd2b98acb19ebab84575d82e0233481))
+- install models atomically and support cancellation ([e27fdb1](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/e27fdb16f99db266f1ab41dba78c1681187c3a77))
+- return Ignored for unknown session events ([17c1b99](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/17c1b990019b282edd992538040ad04066079ad0))
+- preload engine, tick timers, and remove dead async path ([d1b06fc](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/d1b06fcfa875b4eb4794725f73823fda247f03d5))
+- honor password flags and exclude preedit from context ([097ddfa](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/097ddfa7c86ca0196323c9c433d2657d40fa1fec))
+- require complete zhiyi model files ([278f583](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/278f58386253821c58010d29c1385ff6f0d5f8b6))
+- validate extracted model files ([66dd13e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/66dd13e70b598fdabd82bed809d695fd0bec028e))
+
+### Performance
+- throttle download UI state updates ([7e64000](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/7e64000d23bdd85beb1b47aec9575fd0019ac645))
+
+### Documentation
+- design settings and download architecture ([acc05ae](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/acc05ae44037f937216ee8078c426b5a6def35b1))
+- attribute qingjian sources in READMEs ([2d5ef44](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/2d5ef447d5d16dd19cd125a5543e569ae38ee894))
+- record qingjian integration progress ([cb95e62](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/cb95e620d2c427b375353b171f8098ef0c04280c))
+- document integration and licenses ([63055e2](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/63055e26365efa88b450ab5e328faabc91de1152))
+- add fork knowledge base and handoff guide ([f367ca0](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/f367ca0362a9368c7b3b6207298b1b519fe6d614))
+- plan dual-model integration ([4beda62](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/4beda62ff027986a45c666e3b9bff5b49a8a3d47))
+
+### Build
+- use Windows NDK linker extensions ([87d5235](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/87d52350c2eca824189ca683b181b6af471638af))
+- vendor engine and use rustls for Android builds ([ca1e040](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/ca1e040b03a4babc4716133c25208b1fb81d3bf9))
+
+### CI
+- provision Rust and qingjian data for all builds ([d90926d](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/d90926d1d63e6d67d687f4a5c899e0472caea66e))
+- emit release APK into outputs with buildABI ([aee2512](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/aee25127a46c7efbfebce57ddb16a36e1ce20825))
+- use current Android setup and JDK 21 for release ([94e3994](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/94e3994741f425372d2c986d2934b5331e1c2171))
+- build feat branches ([7ad3b66](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/7ad3b66f208dd0407c0851b1712a22abfc248273))
+- build Rust bridge and fetch pinned data ([88dec18](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/88dec18899adece007a0680a64c28103513bbaeb))
+
+### Tests
+- cover failed model download cleanup ([e09cb84](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/e09cb84ebd4c480fb5f1a07177a4146c2c32ba78))
+- verify selected model readback ([f13c3af](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/f13c3af48de5a8aafed0faa7e65f8d6c12072c36))
+- cover C ABI and format bridge ([14c2652](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/14c265288d3d16c66620e00ee7676f06c4c2d401))
+
+### Other
+- Squashed 'third_party/qingjian/' content from commit e5467ebc ([52fc7f1](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/52fc7f1ff5f24284e3b515d60c5e41061ba85dab))
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
