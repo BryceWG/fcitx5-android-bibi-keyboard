@@ -97,10 +97,10 @@ class QingjianDownloadService : Service() {
                     control = control,
                 ) { done, total ->
                     if (!current()) return@install
-                    QingjianDownloadState.progress(modelId, done, total)
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastNotify >= 500 || done >= total) {
                         lastNotify = now
+                        QingjianDownloadState.progress(modelId, done, total)
                         QingjianDownloadNotifications.notify(
                             this@QingjianDownloadService,
                             QingjianDownloadNotifications.progress(
