@@ -11,7 +11,7 @@
 | 项目 | 值 |
 |---|---|
 | 最新发布 | `v0.4.0`（2026-12-21，包含本次 official 全量同步 + fork 语音/AIDL/P2 定制） |
-| fork `origin/master` | `990b991f`（PR #11 merge，包含 `97ce73b3` 同步提交） |
+| fork `origin/master` | `b6204c74`（PR #13 merge；包含 PR #11 同步 `990b991f` 与 PR #12 审计 `9559f654`） |
 | official 已同步到 | `43ce62a6`（`Emulate metaState changes when sendCombinationKeyEvents`，2026-12-19） |
 | BryceWG upstream 已包含 | `df8e0324`（`feat(clipboard): Enhance clipboard sync activation logic`） |
 | 官方与 fork 的共同基线 | `048f581c`（`Bump 0.1.3`） |
