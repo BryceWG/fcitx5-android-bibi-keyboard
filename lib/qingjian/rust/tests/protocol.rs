@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::PathBuf;
 
-use qingjian_bridge::Bridge;
+use qingjian_bridge::{Bridge, GeneralSettings};
 use qingjian_platform::LocalModelConfig;
 use serde_json::{Value, json};
 
@@ -37,13 +37,18 @@ fn opened() -> (Bridge, tempfile::TempDir) {
 }
 
 fn opened_with_scheme(scheme: &str) -> (Bridge, tempfile::TempDir) {
+    opened_with_settings(scheme, GeneralSettings::default())
+}
+
+fn opened_with_settings(scheme: &str, general: GeneralSettings) -> (Bridge, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
-    let mut bridge = Bridge::new_with_scheme(
+    let mut bridge = Bridge::new_with_settings(
         &sample_dict(),
         dir.path(),
         None,
         LocalModelConfig::default(),
         scheme,
+        &general,
     )
     .unwrap();
     let opened = bridge
@@ -130,4 +135,29 @@ fn unknown_session_event_is_ignored() {
 fn bridge_can_cross_threads() {
     fn assert_send<T: Send>() {}
     assert_send::<Bridge>();
+}
+
+#[test]
+fn general_settings_apply_page_size_to_candidates() {
+    let general = GeneralSettings {
+        page_size: 1,
+        preedit: "window".to_owned(),
+        layout: "horizontal".to_owned(),
+        english_candidates: false,
+        chinese_first: true,
+        spelling_correction: false,
+        zero_initial_abbreviation: true,
+        full_width_punctuation: false,
+        english_full_width_punctuation: true,
+    };
+    let (mut bridge, _dir) = opened_with_settings("pinyin", general);
+    let first = bridge.request(key("n", 0x4e)).unwrap();
+    assert_eq!(first["KeyResult"]["outcome"], "Consumed");
+    let second = bridge.request(key("i", 0x49)).unwrap();
+    let items = &second["KeyResult"]["frame"]["candidates"]["items"];
+    assert_eq!(
+        items.as_array().map(Vec::len),
+        Some(1),
+        "page_size=1 must render one item: {second}"
+    );
 }

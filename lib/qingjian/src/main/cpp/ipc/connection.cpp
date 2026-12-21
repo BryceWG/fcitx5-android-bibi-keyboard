@@ -5,9 +5,11 @@
 #include "qingjian_bridge.h"
 #include <fcitx-utils/log.h>
 #include <fcitx-utils/standardpaths.h>
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <stdexcept>
 
 namespace {
@@ -87,12 +89,66 @@ std::string Connection::config() const {
     if (const auto tier = env("QINGJIAN_ZHIYI_TIER"); !tier.empty()) model["zhiyi_tier"] = tier;
     if (const auto version = env("QINGJIAN_ZHIYI_MODEL"); !version.empty()) model["zhiyi_model"] = version;
 
+    nlohmann::json general = {
+        {"page_size", 9},
+        {"preedit", "both"},
+        {"layout", "vertical"},
+        {"english_candidates", true},
+        {"chinese_first", false},
+        {"spelling_correction", true},
+        {"zero_initial_abbreviation", false},
+        {"full_width_punctuation", true},
+        {"english_full_width_punctuation", false},
+    };
+    const auto settings_file = fs::path(user) / "settings.json";
+    if (fs::is_regular_file(settings_file)) {
+        std::ifstream stream(settings_file);
+        if (stream) {
+            try {
+                nlohmann::json saved;
+                stream >> saved;
+                if (saved.is_object()) {
+                    auto number = [&](const char *key, int fallback, int low, int high) {
+                        const auto found = saved.find(key);
+                        if (found == saved.end() || !found->is_number_integer()) return fallback;
+                        return std::clamp(found->get<int>(), low, high);
+                    };
+                    auto flag = [&](const char *key, bool fallback) {
+                        const auto found = saved.find(key);
+                        return found != saved.end() && found->is_boolean() ? found->get<bool>() : fallback;
+                    };
+                    auto choice = [&](const char *key, const char *fallback, std::initializer_list<const char *> allowed) {
+                        const auto found = saved.find(key);
+                        if (found == saved.end() || !found->is_string()) return std::string(fallback);
+                        const auto value = found->get<std::string>();
+                        for (const auto *item : allowed)
+                            if (value == item) return value;
+                        return std::string(fallback);
+                    };
+                    general["page_size"] = number("page_size", 9, 1, 10);
+                    general["preedit"] = choice("preedit", "both", {"both", "inline", "window"});
+                    general["layout"] = choice("layout", "vertical", {"vertical", "horizontal"});
+                    general["english_candidates"] = flag("english_candidates", true);
+                    general["chinese_first"] = flag("chinese_first", false);
+                    general["spelling_correction"] = flag("spelling_correction", true);
+                    general["zero_initial_abbreviation"] = flag("zero_initial_abbreviation", false);
+                    general["full_width_punctuation"] = flag("full_width_punctuation", true);
+                    general["english_full_width_punctuation"] =
+                        flag("english_full_width_punctuation", false);
+                }
+            } catch (const std::exception &) {
+                FCITX_WARN() << "Qingjian settings.json is not valid JSON; using defaults";
+            }
+        }
+    }
+
     nlohmann::json value = {
         {"dict", dict},
         {"user", user},
         {"bundled_root", resources.empty() ? nlohmann::json(nullptr) : nlohmann::json(resources)},
         {"model", model},
         {"scheme", scheme},
+        {"general", general},
     };
     return value.dump();
 }

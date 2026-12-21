@@ -17,7 +17,9 @@ use qingjian_linux_server::{
 };
 use qingjian_platform::protocol::linux::LINUX_UI_PROTOCOL;
 use qingjian_platform::protocol::{Frame, PROTOCOL_VERSION};
-use qingjian_platform::{Config, LocalModelConfig, UserDirs};
+use qingjian_platform::{
+    Config, LayoutMode, LocalModelConfig, MAX_PAGE_SIZE, PreeditMode, UserDirs,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -51,6 +53,25 @@ impl Bridge {
         model: LocalModelConfig,
         scheme: &str,
     ) -> Result<Self, String> {
+        Self::new_with_settings(
+            dict,
+            user,
+            bundled_root,
+            model,
+            scheme,
+            &GeneralSettings::default(),
+        )
+    }
+
+    /// Build with a scheme plus the Android-exposed qingjian input settings.
+    pub fn new_with_settings(
+        dict: &Path,
+        user: &Path,
+        bundled_root: Option<&Path>,
+        model: LocalModelConfig,
+        scheme: &str,
+        general: &GeneralSettings,
+    ) -> Result<Self, String> {
         let user_dirs = UserDirs::at(user.to_path_buf());
         user_dirs.prepare();
         let mut spec = AssemblySpec::new(dict);
@@ -64,7 +85,22 @@ impl Bridge {
         }
         let mut engine = assembly::assemble(&spec).map_err(|error| error.to_string())?;
         engine.set_shuangpin(shuangpin_scheme(scheme));
-        let mut router = Router::new(engine, RouterConfig::from(&Config::default()));
+        engine.set_context_memory(model.context_memory_seconds);
+        engine.set_chinese_first(general.chinese_first);
+        engine.set_spelling_correction(general.spelling_correction);
+        engine.set_zero_initial_abbreviation(general.zero_initial_abbreviation);
+        let mut config = Config::default();
+        config.general.scheme = scheme.to_owned();
+        config.general.page_size = general.page_size.clamp(1, MAX_PAGE_SIZE);
+        config.general.preedit = preedit_mode(&general.preedit);
+        config.general.layout = layout_mode(&general.layout);
+        config.general.english_candidates = general.english_candidates;
+        config.general.chinese_first = general.chinese_first;
+        config.general.spelling_correction = general.spelling_correction;
+        config.general.zero_initial_abbreviation = general.zero_initial_abbreviation;
+        config.general.full_width_punctuation = general.full_width_punctuation;
+        config.general.english_full_width_punctuation = general.english_full_width_punctuation;
+        let mut router = Router::new(engine, RouterConfig::from(&config));
         router.configure_local_model(
             ModelDirs {
                 downloaded: Some(user_dirs.models()),
@@ -202,6 +238,51 @@ impl Bridge {
     }
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct GeneralSettings {
+    pub page_size: usize,
+    pub preedit: String,
+    pub layout: String,
+    pub english_candidates: bool,
+    pub chinese_first: bool,
+    pub spelling_correction: bool,
+    pub zero_initial_abbreviation: bool,
+    pub full_width_punctuation: bool,
+    pub english_full_width_punctuation: bool,
+}
+
+impl Default for GeneralSettings {
+    fn default() -> Self {
+        Self {
+            page_size: 9,
+            preedit: "both".to_owned(),
+            layout: "vertical".to_owned(),
+            english_candidates: true,
+            chinese_first: false,
+            spelling_correction: true,
+            zero_initial_abbreviation: false,
+            full_width_punctuation: true,
+            english_full_width_punctuation: false,
+        }
+    }
+}
+
+fn preedit_mode(value: &str) -> PreeditMode {
+    match value {
+        "inline" => PreeditMode::Inline,
+        "window" => PreeditMode::Window,
+        _ => PreeditMode::Both,
+    }
+}
+
+fn layout_mode(value: &str) -> LayoutMode {
+    match value {
+        "horizontal" => LayoutMode::Horizontal,
+        _ => LayoutMode::Vertical,
+    }
+}
+
 fn shuangpin_scheme(key: &str) -> Option<ShuangpinScheme> {
     match key {
         "xiaohe" => Some(ShuangpinScheme::Xiaohe),
@@ -227,6 +308,8 @@ struct CreateConfig {
     model: LocalModelConfig,
     #[serde(default)]
     scheme: Option<String>,
+    #[serde(default)]
+    general: GeneralSettings,
 }
 
 #[repr(C)]
@@ -251,12 +334,13 @@ pub extern "C" fn qingjian_bridge_new(config: *const c_char) -> *mut QjHandle {
         }
         let bytes = unsafe { CStr::from_ptr(config) }.to_str().ok()?;
         let config: CreateConfig = serde_json::from_str(bytes).ok()?;
-        let bridge = Bridge::new_with_scheme(
+        let bridge = Bridge::new_with_settings(
             Path::new(&config.dict),
             Path::new(&config.user),
             config.bundled_root.as_deref().map(Path::new),
             config.model,
             config.scheme.as_deref().unwrap_or("pinyin"),
+            &config.general,
         )
         .ok()?;
         Some(Box::into_raw(Box::new(QjHandle { bridge })))
@@ -313,5 +397,33 @@ pub extern "C" fn qingjian_bridge_destroy(handle: *mut QjHandle) {
         let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
             drop(Box::from_raw(handle));
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn general_settings_defaults_are_stable() {
+        let general = GeneralSettings::default();
+        assert_eq!(general.page_size, 9);
+        assert_eq!(general.preedit, "both");
+        assert_eq!(general.layout, "vertical");
+        assert!(general.english_candidates);
+        assert!(!general.chinese_first);
+        assert!(general.spelling_correction);
+        assert!(!general.zero_initial_abbreviation);
+        assert!(general.full_width_punctuation);
+        assert!(!general.english_full_width_punctuation);
+    }
+
+    #[test]
+    fn invalid_general_enums_fall_back_to_defaults() {
+        assert_eq!(preedit_mode("window"), PreeditMode::Window);
+        assert_eq!(preedit_mode("inline"), PreeditMode::Inline);
+        assert_eq!(preedit_mode("bogus"), PreeditMode::Both);
+        assert_eq!(layout_mode("horizontal"), LayoutMode::Horizontal);
+        assert_eq!(layout_mode("bogus"), LayoutMode::Vertical);
     }
 }
