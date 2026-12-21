@@ -6,6 +6,7 @@
 
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <memory>
 #include <future>
 #include <fstream>
@@ -164,6 +165,32 @@ public:
         // this method remembers input method for each InputContext,
         // while Instance::setCurrentInputMethod(std::string) doesn't
         p_instance->setCurrentInputMethod(ic, ime, true);
+    }
+
+    /// Load an on-demand input method addon, add it to the current group, make it the group
+    /// default, persist the profile, and switch the active input context to it when present.
+    /// Used by the Android keyboard when a local model is selected but the active IM is Pinyin.
+    bool ensureInputMethod(const std::string &ime) {
+        if (!p_instance->addonManager().addon(ime, true)) {
+            FCITX_WARN() << "Cannot load input method addon " << ime;
+            return false;
+        }
+        auto &imMgr = p_instance->inputMethodManager();
+        auto group = imMgr.currentGroup();
+        auto &list = group.inputMethodList();
+        const bool present = std::any_of(list.begin(), list.end(),
+            [&ime](const fcitx::InputMethodGroupItem &item) { return item.name() == ime; });
+        if (!present) {
+            list.emplace_back(ime);
+        }
+        group.setDefaultInputMethod(ime);
+        imMgr.setGroup(std::move(group));
+        imMgr.save();
+        if (auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>()) {
+            p_instance->setCurrentInputMethod(ic, ime, true);
+        }
+        FCITX_INFO() << "Ensured input method " << ime;
+        return true;
     }
 
     std::vector<const fcitx::InputMethodEntry *> availableInputMethods() {
@@ -866,6 +893,13 @@ JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_setInputMethod(JNIEnv *env, jclass clazz, jstring ime) {
     RETURN_IF_NOT_RUNNING
     Fcitx::Instance().setInputMethod(CString(env, ime));
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_core_Fcitx_ensureInputMethodNative(JNIEnv *env, jclass clazz, jstring ime) {
+    RETURN_VALUE_IF_NOT_RUNNING(JNI_FALSE)
+    return Fcitx::Instance().ensureInputMethod(CString(env, ime)) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C"

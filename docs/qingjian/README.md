@@ -47,6 +47,10 @@ CI=1 ./gradlew :app:assembleDebug -PbuildABI=arm64-v8a
 
 输入/模型/方案修改会写入 `model.json` 或 `settings.json`，去抖约 500 ms 后重启 fcitx；下载源只影响下一次下载。
 
+### 输入法选择（模型生效前提）
+
+青简模型只在 **青简** 输入法中运行，内置 **拼音** 输入法不会调用 `libqingjian`。安装包让 `qingjian` addon 随 fcitx 启动加载（`OnDemand=False`），新建中文配置默认输入法为青简；已有配置如果仍选中拼音，选择模型后键盘服务会自动把青简启用并切为当前输入法（`FcitxInputMethodService.ensureQingjianInputMethodForSelectedModel()` → 原生 `ensureInputMethod()`）。空格键标签应显示「青简」；若仍显示「拼音」，重新打开键盘或在 设置 → 输入法 中启用并选择「青简」。
+
 ## 模型测试与介入提示
 
 本地模型只在中文输入框组句时运行，**停键约 0.3–0.5 秒后**结果才到达，且只重排第一页候选；短词看起来常常没变化。

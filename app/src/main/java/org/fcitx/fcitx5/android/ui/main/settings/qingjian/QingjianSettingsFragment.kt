@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.fragment.app.activityViewModels
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -42,7 +43,9 @@ import org.fcitx.fcitx5.android.qingjian.QingjianModelStore
 import org.fcitx.fcitx5.android.qingjian.QingjianSettings
 import org.fcitx.fcitx5.android.qingjian.QingjianSettingsStore
 import org.fcitx.fcitx5.android.qingjian.loadQingjianCatalog
+import org.fcitx.fcitx5.android.qingjian.QingjianInputMethods
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
+import org.fcitx.fcitx5.android.ui.main.MainViewModel
 import org.fcitx.fcitx5.android.utils.addCategory
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.addPreference
@@ -75,7 +78,9 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     private var openSettingsOnPermissionDenial = false
 
     private val restartHandler = Handler(Looper.getMainLooper())
+    private val viewModel: MainViewModel by activityViewModels()
     private val restartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var imePreference: Preference? = null
     private val restartRunnable = Runnable {
         restartScope.launch {
             val restarted = try {
@@ -169,6 +174,16 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                             settingsSaved()
                             true
                         }
+                    }
+                }.also { addPreference(it) }
+                imePreference = Preference(context).apply {
+                    key = QingjianPreferenceKeys.INPUT_METHOD
+                    isPersistent = false
+                    title = context.getString(R.string.qingjian_model_ime_title)
+                    isSingleLineTitle = false
+                    setOnPreferenceClickListener {
+                        switchToQingjianInputMethod()
+                        true
                     }
                 }.also { addPreference(it) }
                 modelStatusPreference = Preference(context).apply {
@@ -349,6 +364,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     override fun onResume() {
         super.onResume()
         refreshNotificationPermission()
+        refreshInputMethodStatus()
         refreshModels()
     }
 
@@ -409,6 +425,41 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     private fun scheduleRestart() {
         restartHandler.removeCallbacks(restartRunnable)
         restartHandler.postDelayed(restartRunnable, 500)
+    }
+
+    private fun refreshInputMethodStatus() {
+        restartScope.launch {
+            val ime = try {
+                viewModel.fcitx.runOnReady { currentIme() }
+            } catch (_: Exception) {
+                null
+            }
+            Handler(Looper.getMainLooper()).post {
+                imePreference?.summary = when {
+                    ime == null -> getString(R.string.qingjian_model_ime_unavailable)
+                    ime.uniqueName == QingjianInputMethods.QINGJIAN ->
+                        getString(R.string.qingjian_model_ime_current, ime.displayName)
+                    else -> getString(R.string.qingjian_model_ime_wrong, ime.displayName)
+                }
+            }
+        }
+    }
+
+    private fun switchToQingjianInputMethod() {
+        restartScope.launch {
+            val switched = try {
+                viewModel.fcitx.runOnReady { ensureInputMethod(QingjianInputMethods.QINGJIAN) }
+            } catch (_: Exception) {
+                false
+            }
+            Handler(Looper.getMainLooper()).post {
+                appContext.toast(
+                    if (switched) R.string.qingjian_model_ime_switched
+                    else R.string.qingjian_model_ime_failed
+                )
+                refreshInputMethodStatus()
+            }
+        }
     }
 
     private fun refreshModels(snapshot: QingjianDownloadSnapshot = QingjianDownloadState.state.value) {

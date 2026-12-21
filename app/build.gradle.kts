@@ -71,6 +71,13 @@ fcitxComponent {
         "usr/share/fcitx5/inputmethod/$it.conf"
     }
     installPrebuiltAssets = true
+    modifyFiles = mapOf(
+        // Make 青简 the default Chinese input method on fresh profiles; existing Pinyin profiles
+        // are migrated at runtime when a local model is selected.
+        "usr/share/fcitx5/default/zh_CN" to { file ->
+            file.writeText("[DefaultInputMethod]\n0=qingjian\n1=pinyin\n2=rime\n")
+        }
+    )
 }
 
 ksp {

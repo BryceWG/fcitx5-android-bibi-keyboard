@@ -446,10 +446,16 @@
 
 候选前出现 ✦模型 表示该轮由本地模型参与（重排或生成）。短词通常看不出变化。
 
-修改或下载模型后会自动重启 fcitx。</string>
+选择模型后会自动启用并切换到「青简」输入法；模型不会在内置「拼音」输入法下运行。如果空格键仍显示「拼音」，请重新打开键盘，或在 设置 → 输入法 中启用并选择「青简」。修改或下载模型后会自动重启 fcitx。</string>
     <string name="qingjian_restart_failed">fcitx 重启失败，请重新打开键盘或重试。</string>
     <string name="qingjian_models_selected_missing">已选择，但模型文件缺失</string>
     <string name="qingjian_model_status_loaded">模型已在 fcitx 中加载</string>
     <string name="qingjian_model_status_loading">等待 fcitx 加载完成</string>
-    <string name="qingjian_model_status_not_loaded">未确认加载（fcitx 未运行或模型加载失败）</string>
+    <string name="qingjian_model_status_not_loaded">未确认加载（请确认输入法为「青简」并停顿片刻；也可能 fcitx 未运行或模型加载失败）</string>
+    <string name="qingjian_model_ime_title">当前输入法</string>
+    <string name="qingjian_model_ime_current">当前输入法：%1$s</string>
+    <string name="qingjian_model_ime_wrong">当前输入法：%1$s（模型只在「青简」下生效，点击切换）</string>
+    <string name="qingjian_model_ime_unavailable">无法读取输入法状态，请重新打开键盘</string>
+    <string name="qingjian_model_ime_switched">已切换到「青简」，打开键盘开始输入</string>
+    <string name="qingjian_model_ime_failed">切换青简失败，请重新打开键盘或在 设置 → 输入法 中选择</string>
 </resources>
