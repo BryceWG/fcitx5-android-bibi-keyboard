@@ -31,6 +31,7 @@ struct Session {
 pub struct Bridge {
     router: Router,
     sessions: HashMap<u64, Session>,
+    zero_initial_abbreviation: bool,
 }
 
 impl Bridge {
@@ -88,7 +89,7 @@ impl Bridge {
         engine.set_context_memory(model.context_memory_seconds);
         engine.set_chinese_first(general.chinese_first);
         engine.set_spelling_correction(general.spelling_correction);
-        engine.set_zero_initial_abbreviation(general.zero_initial_abbreviation);
+        qingjian_core::parser::set_zero_initial_abbreviation(general.zero_initial_abbreviation);
         let mut config = Config::default();
         config.general.scheme = scheme.to_owned();
         config.general.page_size = general.page_size.clamp(1, MAX_PAGE_SIZE);
@@ -111,6 +112,7 @@ impl Bridge {
         Ok(Self {
             router,
             sessions: HashMap::new(),
+            zero_initial_abbreviation: general.zero_initial_abbreviation,
         })
     }
 
@@ -200,6 +202,9 @@ impl Bridge {
 
     /// Handle one JSON request, exactly like the Linux server's IPC connection does.
     pub fn request(&mut self, request: Value) -> Option<Value> {
+        // The parser flag is thread-local. The bridge may be assembled on the preload worker
+        // thread, but requests run on fcitx's event thread, so restore it on every request.
+        qingjian_core::parser::set_zero_initial_abbreviation(self.zero_initial_abbreviation);
         let response = if let Some(body) = request.get("OpenSession") {
             self.open_session(body)
         } else if let Some(body) = request.get("LinuxHello") {
@@ -234,6 +239,7 @@ impl Bridge {
 
     /// Drive loading / rescoring / prediction timers. The addon calls this from its poll timer.
     pub fn tick(&mut self) {
+        qingjian_core::parser::set_zero_initial_abbreviation(self.zero_initial_abbreviation);
         self.router.tick();
     }
 }

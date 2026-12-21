@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use std::fs;
 use std::path::PathBuf;
 
 use qingjian_bridge::{Bridge, GeneralSettings};
@@ -42,7 +43,7 @@ fn opened_with_scheme(scheme: &str) -> (Bridge, tempfile::TempDir) {
 
 fn opened_with_settings(scheme: &str, general: GeneralSettings) -> (Bridge, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
-    let mut bridge = Bridge::new_with_settings(
+    let bridge = Bridge::new_with_settings(
         &sample_dict(),
         dir.path(),
         None,
@@ -51,6 +52,10 @@ fn opened_with_settings(scheme: &str, general: GeneralSettings) -> (Bridge, temp
         &general,
     )
     .unwrap();
+    (handshake(bridge), dir)
+}
+
+fn handshake(mut bridge: Bridge) -> Bridge {
     let opened = bridge
         .request(json!({"OpenSession": {"session": 1, "app": "test", "protocol": 11}}))
         .unwrap();
@@ -70,7 +75,7 @@ fn opened_with_settings(scheme: &str, general: GeneralSettings) -> (Bridge, temp
             }
         }))
         .unwrap();
-    (bridge, dir)
+    bridge
 }
 
 #[test]
@@ -159,5 +164,44 @@ fn general_settings_apply_page_size_to_candidates() {
         items.as_array().map(Vec::len),
         Some(1),
         "page_size=1 must render one item: {second}"
+    );
+}
+
+#[test]
+fn zero_initial_abbreviation_is_applied_on_the_request_thread() {
+    let dir = tempfile::tempdir().unwrap();
+    let dict = dir.path().join("dict.tsv");
+    fs::write(&dict, "安全\tan quan\t1000\n啊全\ta quan\t1\n").unwrap();
+    let general = GeneralSettings {
+        zero_initial_abbreviation: true,
+        ..GeneralSettings::default()
+    };
+    let bridge = Bridge::new_with_settings(
+        &dict,
+        &dir.path().join("user"),
+        None,
+        LocalModelConfig::default(),
+        "pinyin",
+        &general,
+    )
+    .unwrap();
+    let response = std::thread::spawn(move || {
+        let mut bridge = handshake(bridge);
+        for (character, virtual_key) in [
+            ("a", 0x41),
+            ("q", 0x51),
+            ("u", 0x55),
+            ("a", 0x41),
+            ("n", 0x4e),
+        ] {
+            bridge.request(key(character, virtual_key)).unwrap();
+        }
+        bridge.request(json!({"Poll": {"session": 1}})).unwrap()
+    })
+    .join()
+    .unwrap();
+    assert_eq!(
+        response["Update"]["frame"]["candidates"]["items"][0]["text"], "安全",
+        "zero-initial setting must apply on the fcitx request thread: {response}"
     );
 }
