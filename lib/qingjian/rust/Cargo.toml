@@ -10,6 +10,7 @@ description = "In-process C ABI bridge between the fcitx5 Android addon and the 
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+qingjian-core = { path = "../../../third_party/qingjian/crates/qingjian-core" }
 qingjian-linux-server = { path = "../../../third_party/qingjian/apps/linux/server" }
 qingjian-platform = { path = "../../../third_party/qingjian/crates/qingjian-platform" }
 serde = { version = "1", features = ["derive"] }

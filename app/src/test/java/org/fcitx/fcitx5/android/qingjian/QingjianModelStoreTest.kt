@@ -72,8 +72,14 @@ class QingjianModelStoreTest {
         val tongbian = File(user, "model.json").readText()
         assertTrue(tongbian.contains("\"name\":\"tongbian\""))
 
+        QingjianModelStore.writeScheme(user, "xiaohe")
+        assertEquals("xiaohe", QingjianModelStore.readScheme(user))
+        QingjianModelStore.writeSelection(user, catalog.models[1])
+        assertEquals("xiaohe", QingjianModelStore.readScheme(user))
+
         QingjianModelStore.writeSelection(user, null)
         assertNull(QingjianModelStore.readSelection(user))
         assertFalse(File(user, "model.json").readText().contains("zhiyi"))
+        assertEquals("xiaohe", QingjianModelStore.readScheme(user))
     }
 }

@@ -376,4 +376,7 @@
     <string name="qingjian_models_failed">下载失败：%1$s</string>
     <string name="qingjian_models_switched">模型已切换，正在重启输入法</string>
     <string name="qingjian_models_note">模型保存在应用私有目录；切换模型会重启 fcitx；下载会校验 SHA-256，不向服务器发送输入内容。</string>
+    <string name="qingjian_scheme">拼音方案</string>
+    <string name="qingjian_scheme_category">输入方案</string>
+    <string name="qingjian_scheme_note">全拼或双拼键位；更换后会重启 fcitx。</string>
 </resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="qingjian_scheme_entries">
+        <item>Full pinyin</item>
+        <item>Xiaohe</item>
+        <item>Ziranma</item>
+        <item>Microsoft</item>
+        <item>Sogou</item>
+        <item>ABC</item>
+        <item>Xiaolang</item>
+        <item>Shoudao</item>
+        <item>Jiajia</item>
+        <item>Ziguang</item>
+    </string-array>
+    <string-array name="qingjian_scheme_values" translatable="false">
+        <item>pinyin</item>
+        <item>xiaohe</item>
+        <item>ziranma</item>
+        <item>microsoft</item>
+        <item>sogou</item>
+        <item>abc</item>
+        <item>xiaolang</item>
+        <item>shoudao</item>
+        <item>jiajia</item>
+        <item>ziguang</item>
+    </string-array>
+</resources>

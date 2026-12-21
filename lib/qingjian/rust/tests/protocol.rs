@@ -32,12 +32,17 @@ fn key(character: &str, virtual_key: u32) -> Value {
 }
 
 fn opened() -> (Bridge, tempfile::TempDir) {
+    opened_with_scheme("pinyin")
+}
+
+fn opened_with_scheme(scheme: &str) -> (Bridge, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
-    let mut bridge = Bridge::new(
+    let mut bridge = Bridge::new_with_scheme(
         &sample_dict(),
         dir.path(),
         None,
         LocalModelConfig::default(),
+        scheme,
     )
     .unwrap();
     let opened = bridge
@@ -94,5 +99,19 @@ fn focus_out_commits_raw_pinyin_and_resets_frame() {
         response["KeyResult"]["frame"]["candidates"]["items"]
             .as_array()
             .is_some_and(Vec::is_empty)
+    );
+}
+
+#[test]
+fn xiaohe_shuangpin_keys_produce_expected_syllables() {
+    let (mut bridge, _dir) = opened_with_scheme("xiaohe");
+    for (character, virtual_key) in [("n", 0x4e), ("i", 0x49), ("h", 0x48), ("c", 0x43)] {
+        bridge.request(key(character, virtual_key)).unwrap();
+    }
+    let response = bridge.request(json!({"Poll": {"session": 1}})).unwrap();
+    let items = &response["Update"]["frame"]["candidates"]["items"];
+    assert_eq!(
+        items[0]["text"], "你好",
+        "xiaohe nihc should become ni'hao: {response}"
     );
 }

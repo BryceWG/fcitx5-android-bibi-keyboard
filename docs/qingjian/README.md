@@ -2,7 +2,7 @@
 
 本 fork 内置一个 fcitx5 native addon，复用青简 Rust Core 作为**无界面后端**，只保留：
 
-- QWERTY 拼音 / 双拼
+- QWERTY 全拼 / 双拼（设置页可选小鹤、自然码、微软、搜狗、智能 ABC、小浪、首道、拼音加加、紫光；`model.json` 的 `scheme` 字段）
 - 含章·通变：整句生成
 - 知意：前文重排，轻量（saver）/ 均衡（balanced）/ 高精（accurate）三档
 
@@ -39,6 +39,7 @@ CI=1 ./gradlew :app:assembleDebug -PbuildABI=arm64-v8a
 
 主设置 → **青简模型**：
 
+0. “输入方案”选择全拼或双拼键位；更换后重启 fcitx。双拼键位由青简 Core 处理，addon 不自行展开。
 1. 选择通变或知意的一档；首次点击会确认并下载（约 42 MB / 43 MB / 175 MB / 204 MB）。
 2. 下载逐块校验 SHA-256，合并后再校验整包，解压到应用私有目录 `extData/data/qingjian/downloads/models/<id>/`。
 3. 切换模型写入 `model.json` 并重启 fcitx；下一次打开青简时加载。

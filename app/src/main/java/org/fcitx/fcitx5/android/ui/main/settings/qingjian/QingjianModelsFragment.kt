@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.format.Formatter
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,21 @@ class QingjianModelsFragment : PaddingPreferenceFragment() {
         catalog = loadQingjianCatalog(requireContext()).models
 
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
+            addCategory(R.string.qingjian_scheme_category) {
+                addPreference(ListPreference(context).apply {
+                    key = "qingjian_scheme"
+                    title = context.getString(R.string.qingjian_scheme)
+                    entries = resources.getStringArray(R.array.qingjian_scheme_entries)
+                    entryValues = resources.getStringArray(R.array.qingjian_scheme_values)
+                    value = QingjianModelStore.readScheme(userDir)
+                    summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+                    setOnPreferenceChangeListener { _, newValue ->
+                        QingjianModelStore.writeScheme(userDir, newValue as String)
+                        restartFcitx()
+                        true
+                    }
+                })
+            }
             addCategory(R.string.qingjian_models_local) {
                 none = Preference(context).apply {
                     title = context.getString(R.string.qingjian_models_none)
@@ -158,6 +174,10 @@ class QingjianModelsFragment : PaddingPreferenceFragment() {
         QingjianModelStore.writeSelection(userDir, model)
         requireContext().toast(R.string.qingjian_models_switched)
         refresh()
+        restartFcitx()
+    }
+
+    private fun restartFcitx() {
         viewLifecycleOwner.lifecycleScope.launch {
             withContext(Dispatchers.IO) { FcitxDaemon.restartFcitx() }
         }

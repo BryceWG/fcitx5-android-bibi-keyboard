@@ -376,4 +376,7 @@
     <string name="qingjian_models_failed">Download failed: %1$s</string>
     <string name="qingjian_models_switched">Model switched; restarting the input method</string>
     <string name="qingjian_models_note">Models are stored in app-private storage. Switching a model restarts fcitx; download finishes with a checksum verification and never sends text to a server.</string>
+    <string name="qingjian_scheme">Pinyin scheme</string>
+    <string name="qingjian_scheme_category">Input scheme</string>
+    <string name="qingjian_scheme_note">Full pinyin or a shuangpin layout. Changing it restarts fcitx.</string>
 </resources>

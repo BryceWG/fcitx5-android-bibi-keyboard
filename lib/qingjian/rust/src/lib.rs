@@ -10,6 +10,7 @@ use std::os::raw::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
+use qingjian_core::ShuangpinScheme;
 use qingjian_linux_server::{
     AssemblySpec, LanguageModelFiles, ModelDirs, Router, RouterConfig, assembly,
 };
@@ -38,6 +39,17 @@ impl Bridge {
         bundled_root: Option<&Path>,
         model: LocalModelConfig,
     ) -> Result<Self, String> {
+        Self::new_with_scheme(dict, user, bundled_root, model, "pinyin")
+    }
+
+    /// Same as [`Self::new`], with a qingjian pinyin scheme key (`pinyin`, `xiaohe`, ...).
+    pub fn new_with_scheme(
+        dict: &Path,
+        user: &Path,
+        bundled_root: Option<&Path>,
+        model: LocalModelConfig,
+        scheme: &str,
+    ) -> Result<Self, String> {
         let user_dirs = UserDirs::at(user.to_path_buf());
         user_dirs.prepare();
         let mut spec = AssemblySpec::new(dict);
@@ -49,7 +61,8 @@ impl Bridge {
                 spec.english = Some(english);
             }
         }
-        let engine = assembly::assemble(&spec).map_err(|error| error.to_string())?;
+        let mut engine = assembly::assemble(&spec).map_err(|error| error.to_string())?;
+        engine.set_shuangpin(shuangpin_scheme(scheme));
         let mut router = Router::new(engine, RouterConfig::from(&Config::default()));
         router.configure_local_model(
             ModelDirs {
@@ -184,6 +197,21 @@ impl Bridge {
     }
 }
 
+fn shuangpin_scheme(key: &str) -> Option<ShuangpinScheme> {
+    match key {
+        "xiaohe" => Some(ShuangpinScheme::Xiaohe),
+        "ziranma" => Some(ShuangpinScheme::Ziranma),
+        "microsoft" => Some(ShuangpinScheme::Microsoft),
+        "sogou" => Some(ShuangpinScheme::Sogou),
+        "abc" => Some(ShuangpinScheme::Abc),
+        "xiaolang" => Some(ShuangpinScheme::Xiaolang),
+        "shoudao" => Some(ShuangpinScheme::Shoudao),
+        "jiajia" => Some(ShuangpinScheme::Jiajia),
+        "ziguang" => Some(ShuangpinScheme::Ziguang),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct CreateConfig {
     dict: String,
@@ -192,6 +220,8 @@ struct CreateConfig {
     bundled_root: Option<String>,
     #[serde(default)]
     model: LocalModelConfig,
+    #[serde(default)]
+    scheme: Option<String>,
 }
 
 #[repr(C)]
@@ -216,11 +246,12 @@ pub extern "C" fn qingjian_bridge_new(config: *const c_char) -> *mut QjHandle {
         }
         let bytes = unsafe { CStr::from_ptr(config) }.to_str().ok()?;
         let config: CreateConfig = serde_json::from_str(bytes).ok()?;
-        let bridge = Bridge::new(
+        let bridge = Bridge::new_with_scheme(
             Path::new(&config.dict),
             Path::new(&config.user),
             config.bundled_root.as_deref().map(Path::new),
             config.model,
+            config.scheme.as_deref().unwrap_or("pinyin"),
         )
         .ok()?;
         Some(Box::into_raw(Box::new(QjHandle { bridge })))

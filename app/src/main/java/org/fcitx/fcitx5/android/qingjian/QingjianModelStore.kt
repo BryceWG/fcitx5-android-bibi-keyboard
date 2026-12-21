@@ -7,6 +7,8 @@ import android.content.Context
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 
 @Serializable
@@ -15,6 +17,7 @@ data class QingjianSelection(
     val name: String = "tongbian",
     val zhiyi_model: String = "zhiyi",
     val zhiyi_tier: String = "balanced",
+    val scheme: String = "pinyin",
 )
 
 @Serializable
@@ -45,10 +48,37 @@ object QingjianModelStore {
         }
     }
 
+    fun readScheme(userDir: File): String {
+        val file = File(userDir, "model.json")
+        if (!file.isFile) return "pinyin"
+        return try {
+            json.decodeFromString<QingjianSelection>(file.readText()).scheme.ifBlank { "pinyin" }
+        } catch (_: Exception) {
+            "pinyin"
+        }
+    }
+
+    fun writeScheme(userDir: File, scheme: String) {
+        val target = File(userDir, "model.json")
+        val current = if (target.isFile) {
+            try {
+                json.decodeFromString<QingjianSelection>(target.readText())
+            } catch (_: Exception) {
+                QingjianSelection()
+            }
+        } else {
+            QingjianSelection()
+        }
+        writeJson(userDir, json.encodeToString(current.copy(scheme = scheme)))
+    }
+
     fun writeSelection(userDir: File, model: QingjianModel?) {
-        userDir.mkdirs()
+        val scheme = readScheme(userDir)
         val text = if (model == null) {
-            "{\"enabled\":false}"
+            buildJsonObject {
+                put("enabled", false)
+                put("scheme", scheme)
+            }.toString()
         } else {
             json.encodeToString(
                 QingjianSelection(
@@ -56,9 +86,15 @@ object QingjianModelStore {
                     name = model.kind,
                     zhiyi_model = if (model.kind == "zhiyi") model.id else "zhiyi",
                     zhiyi_tier = model.tier ?: "balanced",
+                    scheme = scheme,
                 )
             )
         }
+        writeJson(userDir, text)
+    }
+
+    private fun writeJson(userDir: File, text: String) {
+        userDir.mkdirs()
         val target = File(userDir, "model.json")
         val temporary = File(userDir, "model.json.part")
         temporary.writeText(text)

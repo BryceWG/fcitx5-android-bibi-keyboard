@@ -1889,6 +1889,7 @@ checksum = "1d8f70e07b9c3962945a74e59ca1c511bba65b6419468acc217c457d93f3c740"
 name = "qingjian-bridge"
 version = "0.1.0"
 dependencies = [
+ "qingjian-core",
  "qingjian-linux-server",
  "qingjian-platform",
  "serde",

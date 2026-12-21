@@ -49,12 +49,21 @@ std::string Connection::config() const {
         {"zhiyi_model", "zhiyi"},
         {"zhiyi_tier", "balanced"},
     };
+    std::string scheme = env("QINGJIAN_SCHEME", "pinyin");
     const auto config_file = fs::path(user) / "model.json";
     if (fs::is_regular_file(config_file)) {
         std::ifstream stream(config_file);
         if (stream) {
             try {
-                stream >> model;
+                nlohmann::json saved;
+                stream >> saved;
+                if (saved.is_object()) {
+                    if (const auto found = saved.find("scheme");
+                        found != saved.end() && found->is_string())
+                        scheme = found->get<std::string>();
+                    saved.erase("scheme");
+                    model = saved;
+                }
             } catch (const std::exception &) {
                 FCITX_WARN() << "Qingjian model.json is not valid JSON; keeping the model disabled";
                 model = {{"enabled", false}};
@@ -73,6 +82,7 @@ std::string Connection::config() const {
         {"user", user},
         {"bundled_root", resources.empty() ? nlohmann::json(nullptr) : nlohmann::json(resources)},
         {"model", model},
+        {"scheme", scheme},
     };
     return value.dump();
 }
