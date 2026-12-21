@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-21
+
+### Fixed
+- show model badge when rescoring keeps the same frame ([5c766ee](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/5c766eeec8ded9a2efae827a45d41a365a27674f))
+
 ## [0.5.3] - 2026-12-21
 
 ### Fixed
