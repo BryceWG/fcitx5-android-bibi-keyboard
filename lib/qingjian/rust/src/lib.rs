@@ -236,7 +236,7 @@ impl Bridge {
         };
         let mut response = response;
         if let Some(response) = response.as_mut() {
-            annotate_model_rescored(response, self.router.last_rescored());
+            annotate_model_rescored(response, self.router.last_model_used());
         }
         response
     }
@@ -245,6 +245,15 @@ impl Bridge {
     pub fn tick(&mut self) {
         qingjian_core::parser::set_zero_initial_abbreviation(self.zero_initial_abbreviation);
         self.router.tick();
+    }
+
+    /// Whether the local model has finished loading in this bridge instance.
+    pub fn model_status(&self) -> Value {
+        json!({
+            "sentence_loaded": self.router.has_sentence_scorer(),
+            "generative": self.router.has_generative_sentence_model(),
+            "choice_loaded": self.router.has_choice_model(),
+        })
     }
 }
 

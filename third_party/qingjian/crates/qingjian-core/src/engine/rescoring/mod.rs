@@ -70,6 +70,11 @@ impl Engine {
         self.has_sentence_scorer() && self.generative
     }
 
+    /// 给平台层诊断：当前句子模型是否是直接生成整句的模型（通变 P2C）。
+    pub fn has_generative_sentence_model(&self) -> bool {
+        self.generates_sentences()
+    }
+
     /// 给模型看的前文：壳给了应用里的光标前文就用它（[`Self::set_rescoring_context`]），
     /// 否则用当前应用最近上屏的字符（太久没打的不算）；长度按 `neural_context` 截。
     pub(super) fn rescoring_context(&self) -> String {
@@ -140,6 +145,7 @@ impl Engine {
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         self.last_rescored.set(true);
+        self.last_model_used.set(true);
     }
 
     /// 不经词图，让模型直接按整段按键生成整句，最好的在前。

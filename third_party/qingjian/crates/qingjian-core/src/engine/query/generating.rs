@@ -164,6 +164,9 @@ impl Engine {
             let texts: Vec<&str> = sentences.iter().map(|c| c.text.as_str()).collect();
             self.prefetch_p2c_scores(&model_keys, mode, &texts);
         }
+        if !candidates.is_empty() {
+            self.last_model_used.set(true);
+        }
         GeneratedSentences {
             candidates,
             lead,

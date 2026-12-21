@@ -35,10 +35,10 @@ pub(super) use result::{join_marked, join_spelled};
 pub(super) use snapshot::QuerySnapshot;
 
 impl Engine {
-    /// 最近一次查询的候选顺序是否经过本地模型（含章·通变重排或知意选词）处理。
+    /// 最近一次查询是否有本地模型参与（含章·通变重排/生成或知意选词）。
     /// 每次 [`Self::query`] 开头清零，模型介入时重新置位；只用于平台层的诊断提示。
-    pub fn last_rescored(&self) -> bool {
-        self.last_rescored.get()
+    pub fn last_model_used(&self) -> bool {
+        self.last_model_used.get()
     }
 
     /// 解析当前缓冲区并生成排好序的候选。**不带译文**，译文由 [`Self::annotate`] 补。
@@ -47,6 +47,7 @@ impl Engine {
     /// 上屏之后接着组句；见 [`crate::Composition::scope`]。
     pub fn query(&self) -> Result<Query, ParseError> {
         self.last_rescored.set(false);
+        self.last_model_used.set(false);
         self.last_choice.set(None);
         self.last_choice_scores.borrow_mut().clear();
         self.corrected_alternates.borrow_mut().clear();
