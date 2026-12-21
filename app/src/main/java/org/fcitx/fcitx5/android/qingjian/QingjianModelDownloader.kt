@@ -22,6 +22,7 @@ class QingjianModelDownloader(
     fun install(
         model: QingjianModel,
         cancelled: () -> Boolean = { false },
+        control: QingjianDownloadControl? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit,
     ) {
         if (QingjianModelStore.isInstalled(userDir, model)) return
@@ -35,7 +36,7 @@ class QingjianModelDownloader(
             for (part in model.parts) {
                 val partFile = File(work, part.name)
                 val count = downloadPart(
-                    model, part, partFile, archive, downloaded, model.bytes, cancelled, onProgress
+                    model, part, partFile, archive, downloaded, model.bytes, cancelled, control, onProgress
                 )
                 downloaded += count
                 checkCancelled(cancelled)
@@ -77,6 +78,7 @@ class QingjianModelDownloader(
         alreadyDownloaded: Long,
         total: Long,
         cancelled: () -> Boolean,
+        control: QingjianDownloadControl?,
         onProgress: (Long, Long) -> Unit,
     ): Long {
         var lastError: Exception? = null
@@ -84,7 +86,7 @@ class QingjianModelDownloader(
             val url = "$host/${model.tag}/${part.name}"
             try {
                 checkCancelled(cancelled)
-                download(url, partFile, cancelled) { read ->
+                download(url, partFile, cancelled, control) { read ->
                     onProgress(alreadyDownloaded + read, total)
                 }
                 if (sha256(partFile) != part.sha256) {
@@ -107,13 +109,20 @@ class QingjianModelDownloader(
         throw lastError ?: IllegalStateException("cannot download ${part.name}")
     }
 
-    private fun download(url: String, target: File, cancelled: () -> Boolean, onRead: (Long) -> Unit) {
+    private fun download(
+        url: String,
+        target: File,
+        cancelled: () -> Boolean,
+        control: QingjianDownloadControl?,
+        onRead: (Long) -> Unit,
+    ) {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "fcitx5-android-qingjian")
         }
+        control?.attach(connection)
         try {
             val code = connection.responseCode
             require(code in 200..299) { "HTTP $code for $url" }
@@ -134,6 +143,7 @@ class QingjianModelDownloader(
                 }
             }
         } finally {
+            control?.detach(connection)
             connection.disconnect()
         }
     }

@@ -70,7 +70,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     private var nonePreference: Preference? = null
     private val modelPreferences = mutableMapOf<String, Preference>()
     private val deletePreferences = mutableMapOf<String, Preference>()
-    private var pendingDownload: QingjianModel? = null
+    private var openSettingsOnPermissionDenial = false
 
     private val restartHandler = Handler(Looper.getMainLooper())
     private val restartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -85,11 +85,13 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     }
 
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val openSettings = openSettingsOnPermissionDenial
+            openSettingsOnPermissionDenial = false
             refreshNotificationPermission()
-            val model = pendingDownload
-            pendingDownload = null
-            if (model != null) startDownload(model)
+            if (!granted && openSettings) {
+                openNotificationSettings()
+            }
         }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -373,6 +375,11 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                         Formatter.formatShortFileSize(requireContext(), snapshot.total),
                     )
                 }
+                snapshot.status == QingjianDownloadStatus.FAILED && snapshot.modelId == model.id ->
+                    getString(
+                        R.string.qingjian_models_failed,
+                        snapshot.error ?: getString(R.string.qingjian_download_unknown_error),
+                    )
                 selected?.id == model.id -> getString(R.string.qingjian_models_selected)
                 QingjianModelStore.isInstalled(userDir, model) -> getString(R.string.qingjian_models_installed)
                 else -> getString(
@@ -420,32 +427,23 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     }
 
     private fun requestDownload(model: QingjianModel) {
+        // Start the download regardless of notification permission. The prompt only controls
+        // whether progress is visible in the notification shade; it never gates the transfer.
+        startDownload(model)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 requireContext(),
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingDownload = model
             AlertDialog.Builder(requireContext())
                 .setTitle(R.string.qingjian_notification_rationale_title)
                 .setMessage(R.string.qingjian_notification_rationale)
                 .setPositiveButton(R.string.qingjian_notification_rationale_ok) { _, _ ->
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                .setNegativeButton(android.R.string.cancel) { _, _ ->
-                    val pending = pendingDownload
-                    pendingDownload = null
-                    if (pending != null) startDownload(pending)
-                }
-                .setOnCancelListener {
-                    val pending = pendingDownload
-                    pendingDownload = null
-                    if (pending != null) startDownload(pending)
-                }
+                .setNegativeButton(android.R.string.cancel, null)
                 .show()
-        } else {
-            startDownload(model)
         }
     }
 
@@ -571,8 +569,11 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
             ) == PackageManager.PERMISSION_GRANTED
         ) {
             openNotificationSettings()
-        } else {
+        } else if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            openSettingsOnPermissionDenial = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openNotificationSettings()
         }
     }
 

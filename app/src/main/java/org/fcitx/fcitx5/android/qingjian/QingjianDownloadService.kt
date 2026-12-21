@@ -23,8 +23,10 @@ import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 class QingjianDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+    private var generation = 0L
     private var running = false
     private var currentModelId: String? = null
+    private var currentControl: QingjianDownloadControl? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -34,14 +36,15 @@ class QingjianDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DOWNLOAD -> startDownload(intent.getStringExtra(QingjianDownloadNotifications.EXTRA_MODEL_ID))
-            QingjianDownloadNotifications.ACTION_CANCEL -> cancelDownload(intent.getStringExtra(QingjianDownloadNotifications.EXTRA_MODEL_ID))
+            QingjianDownloadNotifications.ACTION_CANCEL ->
+                cancelDownload(intent.getStringExtra(QingjianDownloadNotifications.EXTRA_MODEL_ID))
             else -> stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
     private fun startDownload(modelId: String?) {
-        if (modelId == null || job?.isActive == true) return
+        if (modelId == null || currentControl != null) return
         val model = try {
             loadQingjianCatalog(this).models.firstOrNull { it.id == modelId }
         } catch (_: Exception) {
@@ -52,6 +55,9 @@ class QingjianDownloadService : Service() {
             return
         }
         val userDir = QingjianModelStore.userDir(this)
+        val activeGeneration = ++generation
+        val control = QingjianDownloadControl()
+        currentControl = control
         currentModelId = modelId
         running = true
         QingjianDownloadState.start(modelId, model.bytes)
@@ -70,19 +76,27 @@ class QingjianDownloadService : Service() {
         } catch (error: Exception) {
             running = false
             currentModelId = null
+            currentControl = null
             QingjianDownloadState.finish(modelId, QingjianDownloadStatus.FAILED, error.message)
+            QingjianDownloadNotifications.notify(
+                this,
+                QingjianDownloadNotifications.failed(this, model, error.message),
+            )
             stopSelf()
             return
         }
         job = scope.launch {
+            fun current() = generation == activeGeneration
             var lastNotify = 0L
             try {
                 val source = QingjianSettingsStore.downloadSource(userDir)
                 val hosts = QingjianDownloadSource.hosts(source)
                 QingjianModelDownloader(userDir, hosts).install(
                     model,
-                    cancelled = { !isActive },
+                    cancelled = { control.isCancelled || !isActive },
+                    control = control,
                 ) { done, total ->
+                    if (!current()) return@install
                     QingjianDownloadState.progress(modelId, done, total)
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastNotify >= 500 || done >= total) {
@@ -98,12 +112,14 @@ class QingjianDownloadService : Service() {
                         )
                     }
                 }
+                if (!current()) return@launch
                 QingjianModelStore.writeSelection(userDir, model)
                 try {
                     FcitxDaemon.restartFcitx()
                 } catch (_: Exception) {
                     // The model stays installed; the next fcitx start will pick it up.
                 }
+                if (!current()) return@launch
                 QingjianDownloadState.finish(modelId, QingjianDownloadStatus.SUCCEEDED)
                 QingjianDownloadNotifications.notify(
                     this@QingjianDownloadService,
@@ -111,49 +127,69 @@ class QingjianDownloadService : Service() {
                 )
                 ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
             } catch (error: CancellationException) {
-                QingjianDownloadState.finish(modelId, QingjianDownloadStatus.CANCELLED)
-                QingjianDownloadNotifications.cancelNotification(this@QingjianDownloadService)
-                ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                if (current()) {
+                    QingjianDownloadState.finish(modelId, QingjianDownloadStatus.CANCELLED)
+                    QingjianDownloadNotifications.cancelNotification(this@QingjianDownloadService)
+                    ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                }
                 throw error
             } catch (error: Exception) {
-                QingjianDownloadState.finish(
-                    modelId,
-                    QingjianDownloadStatus.FAILED,
-                    error.message,
-                )
-                QingjianDownloadNotifications.notify(
-                    this@QingjianDownloadService,
-                    QingjianDownloadNotifications.failed(
-                        this@QingjianDownloadService,
-                        model,
+                if (current()) {
+                    QingjianDownloadState.finish(
+                        modelId,
+                        QingjianDownloadStatus.FAILED,
                         error.message,
-                    ),
-                )
-                ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
+                    )
+                    QingjianDownloadNotifications.notify(
+                        this@QingjianDownloadService,
+                        QingjianDownloadNotifications.failed(
+                            this@QingjianDownloadService,
+                            model,
+                            error.message,
+                        ),
+                    )
+                    ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
+                }
             } finally {
-                running = false
-                if (currentModelId == modelId) currentModelId = null
-                stopSelf()
+                if (current()) {
+                    running = false
+                    currentModelId = null
+                    currentControl = null
+                    job = null
+                    stopSelf()
+                }
             }
         }
     }
 
     private fun cancelDownload(modelId: String?) {
-        if (modelId == null || currentModelId == modelId) {
-            if (running) {
-                job?.cancel()
-            } else {
-                QingjianDownloadState.idle()
-                QingjianDownloadNotifications.cancelNotification(this)
-                stopSelf()
-            }
+        if (modelId != null && currentModelId != null && currentModelId != modelId) return
+        if (running) {
+            val id = currentModelId
+            currentControl?.cancel()
+            job?.cancel()
+            currentControl = null
+            running = false
+            currentModelId = null
+            id?.let { QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED) }
+            QingjianDownloadNotifications.cancelNotification(this)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } else {
+            QingjianDownloadState.idle()
+            QingjianDownloadNotifications.cancelNotification(this)
+            stopSelf()
         }
     }
 
     override fun onDestroy() {
         if (running) {
+            ++generation
+            currentControl?.cancel()
             job?.cancel()
             currentModelId?.let { QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED) }
+            currentControl = null
+            running = false
+            currentModelId = null
             QingjianDownloadNotifications.cancelNotification(this)
         }
         scope.cancel()
