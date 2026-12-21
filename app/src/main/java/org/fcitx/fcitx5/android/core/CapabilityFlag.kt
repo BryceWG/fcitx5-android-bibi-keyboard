@@ -177,7 +177,7 @@ value class CapabilityFlags constructor(val flags: ULong) {
                     }
                 }
             }
-            if (flags.hasFlag(CapabilityFlag.PasswordOrSensitive.flag)) {
+            if (CapabilityFlags(flags).hasPasswordOrSensitive()) {
                 flags = flags.and(CapabilityFlag.SurroundingText.flag.inv())
             }
             return CapabilityFlags(flags)
@@ -189,6 +189,10 @@ value class CapabilityFlags constructor(val flags: ULong) {
     fun has(flag: ULong) = flags.hasFlag(flag)
 
     fun has(flag: CapabilityFlag) = flags.hasFlag(flag.flag)
+
+    /** Password and Sensitive are separate bits; a field normally has only one of them. */
+    fun hasPasswordOrSensitive() =
+        (flags and CapabilityFlag.PasswordOrSensitive.flag) != 0UL
 
     fun toLong() = flags.toLong()
 }

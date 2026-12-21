@@ -132,7 +132,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * suppressed for password/sensitive fields even though qingjian also enforces privacy itself.
      */
     private fun readSurroundingText(): SurroundingSnapshot {
-        if (capabilityFlags.has(CapabilityFlag.PasswordOrSensitive)) return SurroundingSnapshot("", 0)
+        if (capabilityFlags.hasPasswordOrSensitive() || composing.isNotEmpty()) {
+            return SurroundingSnapshot("", 0)
+        }
         val connection = currentInputConnection ?: return SurroundingSnapshot("", 0)
         val text = try {
             connection.getTextBeforeCursor(64, 0)?.toString() ?: ""
@@ -860,7 +862,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             cursorUpdateIndex
         )
         inputView?.updateSelection(newSelStart, newSelEnd)
-        postSurroundingText(readSurroundingText())
+        // While composing, getTextBeforeCursor() includes our own preedit. Keep the last
+        // pre-composition snapshot instead of feeding pinyin into every engine's context.
+        if (composing.isEmpty() && candidatesStart < 0 && candidatesEnd < 0) {
+            postSurroundingText(readSurroundingText())
+        }
         VoiceInputClient.onEditorEvent(this)
     }
 
