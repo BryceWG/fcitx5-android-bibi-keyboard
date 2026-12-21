@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-21
+
+### Fixed
+- mark model participation for generation and make badge visible ([eb449aa](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/eb449aa4cf31f11b9452069f21c1b25db4d677ff))
+
 ## [0.5.2] - 2026-12-21
 
 ### Fixed
