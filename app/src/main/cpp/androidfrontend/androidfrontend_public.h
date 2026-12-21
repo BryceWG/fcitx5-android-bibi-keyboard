@@ -54,6 +54,9 @@ FCITX_ADDON_DECLARE_FUNCTION(AndroidFrontend, deactivateInputContext,
 FCITX_ADDON_DECLARE_FUNCTION(AndroidFrontend, setCapabilityFlags,
                              void(uint64_t))
 
+FCITX_ADDON_DECLARE_FUNCTION(AndroidFrontend, setSurroundingText,
+                             void(const std::string &, uint32_t, uint32_t))
+
 FCITX_ADDON_DECLARE_FUNCTION(AndroidFrontend, getCandidates,
                              std::vector<CandidateEntity>(const int, const int))
 

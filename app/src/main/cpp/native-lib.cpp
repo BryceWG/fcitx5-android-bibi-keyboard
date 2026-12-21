@@ -388,6 +388,11 @@ public:
         p_frontend->call<fcitx::IAndroidFrontend::setCapabilityFlags>(flags);
     }
 
+    void setSurroundingText(const std::string &text, uint32_t cursor, uint32_t anchor) {
+        if (!p_frontend) return;
+        p_frontend->call<fcitx::IAndroidFrontend::setSurroundingText>(text, cursor, anchor);
+    }
+
     std::vector<ActionEntity> statusAreaActions() {
         auto actions = std::vector<ActionEntity>();
         auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
@@ -1034,6 +1039,17 @@ JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_setCapabilityFlags(JNIEnv *env, jclass clazz, jlong flags) {
     RETURN_IF_NOT_RUNNING
     Fcitx::Instance().setCapabilityFlags(static_cast<uint64_t>(flags));
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_core_Fcitx_setSurroundingTextJni(JNIEnv *env, jclass clazz, jstring text,
+                                                               jint cursor, jint anchor) {
+    RETURN_IF_NOT_RUNNING
+    if (!text || cursor < 0 || anchor < 0) return;
+    Fcitx::Instance().setSurroundingText(static_cast<const char *>(CString(env, text)),
+                                         static_cast<uint32_t>(cursor),
+                                         static_cast<uint32_t>(anchor));
 }
 
 extern "C"

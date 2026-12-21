@@ -91,6 +91,7 @@ value class CapabilityFlags constructor(val flags: ULong) {
         val DefaultFlags = CapabilityFlags(
             CapabilityFlag.Preedit,
             CapabilityFlag.ClientUnfocusCommit,
+            CapabilityFlag.SurroundingText,
             CapabilityFlag.CommitStringWithCursor
         )
 
@@ -175,6 +176,9 @@ value class CapabilityFlags constructor(val flags: ULong) {
                         }
                     }
                 }
+            }
+            if (flags.hasFlag(CapabilityFlag.PasswordOrSensitive.flag)) {
+                flags = flags.and(CapabilityFlag.SurroundingText.flag.inv())
             }
             return CapabilityFlags(flags)
         }
