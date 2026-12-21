@@ -48,6 +48,9 @@ class QingjianModelDownloader(
                     file.delete()
                 }
             }
+            require(QingjianModelStore.isInstalled(userDir, model)) {
+                "model files missing after extracting ${model.id}"
+            }
             onProgress(model.bytes, model.bytes)
         } finally {
             work.deleteRecursively()
