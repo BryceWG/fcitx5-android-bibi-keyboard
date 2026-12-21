@@ -12,4 +12,18 @@
         <item>拼音加加</item>
         <item>紫光双拼</item>
     </string-array>
+    <string-array name="qingjian_preedit_entries">
+        <item>行内 + 候选窗</item>
+        <item>仅行内</item>
+        <item>仅候选窗</item>
+    </string-array>
+    <string-array name="qingjian_layout_entries">
+        <item>竖排</item>
+        <item>横排</item>
+    </string-array>
+    <string-array name="qingjian_download_source_entries">
+        <item>自动（GitHub → Gitee）</item>
+        <item>GitHub</item>
+        <item>Gitee</item>
+    </string-array>
 </resources>

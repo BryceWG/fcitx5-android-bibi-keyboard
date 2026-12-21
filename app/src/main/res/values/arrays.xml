@@ -24,4 +24,32 @@
         <item>jiajia</item>
         <item>ziguang</item>
     </string-array>
+    <string-array name="qingjian_preedit_entries">
+        <item>Inline + candidate window</item>
+        <item>Inline only</item>
+        <item>Candidate window only</item>
+    </string-array>
+    <string-array name="qingjian_preedit_values" translatable="false">
+        <item>both</item>
+        <item>inline</item>
+        <item>window</item>
+    </string-array>
+    <string-array name="qingjian_layout_entries">
+        <item>Vertical</item>
+        <item>Horizontal</item>
+    </string-array>
+    <string-array name="qingjian_layout_values" translatable="false">
+        <item>vertical</item>
+        <item>horizontal</item>
+    </string-array>
+    <string-array name="qingjian_download_source_entries">
+        <item>Auto (GitHub → Gitee)</item>
+        <item>GitHub</item>
+        <item>Gitee</item>
+    </string-array>
+    <string-array name="qingjian_download_source_values" translatable="false">
+        <item>auto</item>
+        <item>github</item>
+        <item>gitee</item>
+    </string-array>
 </resources>

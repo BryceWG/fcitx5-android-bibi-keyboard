@@ -78,9 +78,9 @@ class MainFragment : PaddingPreferenceFragment() {
                     SettingsRoute.InputMethodList
                 )
                 addDestinationPreference(
-                    R.string.qingjian_models,
+                    R.string.qingjian_settings,
                     R.drawable.ic_baseline_extension_24,
-                    SettingsRoute.QingjianModels
+                    SettingsRoute.Qingjian
                 )
                 addDestinationPreference(
                     R.string.addons,
