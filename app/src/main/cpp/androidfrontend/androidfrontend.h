@@ -74,6 +74,7 @@ private:
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, activeInputContext);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, deactivateInputContext);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, setCapabilityFlags);
+    FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, setSurroundingText);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, getCandidates);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, getCandidateActions);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, triggerCandidateAction);
