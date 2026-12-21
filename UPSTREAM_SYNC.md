@@ -47,6 +47,7 @@
 
 - `third_party/qingjian/`：git subtree 固定的青简源码；只保留 `qingjian-predict` 改用 rustls 的 2 行构建补丁，详见 `docs/qingjian/UPSTREAM.md`。
 - `lib/qingjian/rust/`：新 Rust bridge crate（C ABI，进程内调用青简 Linux Router）；不引用 fcitx/Android UI。
+- `app/.../qingjian/` 与 `ui/main/settings/qingjian/`：模型目录/下载服务/通知/设置存储；FGS 下载与全部可调输入设置，见 `docs/qingjian/ARCHITECTURE.md`。
 - `lib/qingjian/src/main/cpp/`：从青简 Linux fcitx5 插件移植的 native addon；IPC 改为进程内 C ABI，数据路径改为 fcitx `StandardPaths`。
 - `lib/qingjian/data/`、`tools/fetch-qingjian-data.sh`：按 SHA-256 固定的词库/语言模型；大文件不入库。
 - 宿主最小改动：`SurroundingText` 能力与 JNI（`CapabilityFlag.kt`、`Fcitx.kt`、`FcitxAPI.kt`、`androidfrontend*`、`native-lib.cpp`、`FcitxInputMethodService.kt`）、`INTERNET` 权限、`qingjian` 模型设置页（`app/.../qingjian/`、`ui/main/settings/qingjian/`、`SettingsRoute.kt`、`MainFragment.kt`）。
