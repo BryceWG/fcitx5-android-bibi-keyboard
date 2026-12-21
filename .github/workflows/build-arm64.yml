@@ -6,6 +6,7 @@ on:
       - master
       - feature/**
       - feat/**
+      - fix/**
     paths-ignore:
       - '**.md'
       - '.github/workflows/fdroid.yml'
