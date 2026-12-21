@@ -22,7 +22,7 @@ app/                           宿主：模型设置页、SurroundingText、INTE
 
 ## 构建
 
-前置：JDK 21、Android SDK 36、NDK 28.0.13004108、CMake 3.31.6、Rust 1.100.0（含 Android target）、`extra-cmake-modules`、`gettext`、`unzip`。
+前置：JDK 21、Android SDK 36、NDK 28.0.13004108、CMake 3.31.6、Rust 1.100.0（含 Android target）、`extra-cmake-modules`、`gettext`、Python 3。
 
 ```bash
 rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android

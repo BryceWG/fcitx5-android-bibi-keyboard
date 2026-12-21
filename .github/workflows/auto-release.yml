@@ -47,8 +47,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y extra-cmake-modules gettext
 
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android
+          rustup default 1.100.0
+
       - name: Make Gradle executable
         run: chmod +x ./gradlew
+
+      - name: Fetch pinned qingjian data
+        run: ./tools/fetch-qingjian-data.sh
 
       - name: Plan release
         id: plan
