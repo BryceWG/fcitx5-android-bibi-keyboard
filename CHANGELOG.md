@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-21
+
+### Fixed
+- harden model loading, status and cancellation ([b40abb5](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/b40abb5f6dfdf5244a52376c39b53626645f680c))
+
 ## [0.5.4] - 2026-12-21
 
 ### Fixed
