@@ -8,6 +8,14 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+### Fixed
+- register AndroidFrontend setSurroundingText addon function ([707e3f3](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/707e3f36e1b84ea92a55f42e12bff71ebad6e8d9))
+
+### CI
+- build ARM64 APK for fix branches ([3fa599e](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/3fa599e45f998dd5edfaba3aca491e1c1025a448))
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
