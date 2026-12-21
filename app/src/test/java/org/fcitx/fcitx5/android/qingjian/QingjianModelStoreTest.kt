@@ -82,4 +82,52 @@ class QingjianModelStoreTest {
         assertFalse(File(user, "model.json").readText().contains("zhiyi"))
         assertEquals("xiaohe", QingjianModelStore.readScheme(user))
     }
+
+    @Test
+    fun contextMemoryDefaultsAndSurvivesSelectionWrites() {
+        val user = tempUser()
+        val catalog = parseQingjianCatalog(catalogJson)
+        assertEquals(60L, QingjianModelStore.readContextMemorySeconds(user))
+
+        QingjianModelStore.writeContextMemorySeconds(user, 0)
+        assertEquals(0L, QingjianModelStore.readContextMemorySeconds(user))
+        QingjianModelStore.writeSelection(user, catalog.models[1])
+        assertEquals(0L, QingjianModelStore.readContextMemorySeconds(user))
+
+        QingjianModelStore.writeContextMemorySeconds(user, 120)
+        QingjianModelStore.writeScheme(user, "xiaohe")
+        assertEquals(120L, QingjianModelStore.readContextMemorySeconds(user))
+        assertEquals("xiaohe", QingjianModelStore.readScheme(user))
+        assertEquals("zhiyi", QingjianModelStore.readSelection(user)?.kind)
+
+        QingjianModelStore.writeSelection(user, null)
+        assertEquals(120L, QingjianModelStore.readContextMemorySeconds(user))
+        assertNull(QingjianModelStore.readSelection(user))
+    }
+
+    @Test
+    fun oldModelJsonWithoutContextDefaultsToSixty() {
+        val user = tempUser()
+        File(user, "model.json").writeText(
+            """{"enabled":true,"name":"tongbian","scheme":"pinyin"}"""
+        )
+        assertEquals(60L, QingjianModelStore.readContextMemorySeconds(user))
+        assertEquals("tongbian", QingjianModelStore.readSelection(user)?.kind)
+    }
+
+    @Test
+    fun deleteModelRemovesFilesAndTemporaryDirectories() {
+        val user = tempUser()
+        val catalog = parseQingjianCatalog(catalogJson)
+        val model = catalog.models[1]
+        val dir = QingjianModelStore.modelDir(user, model.id)
+        dir.mkdirs()
+        File(dir, "model.safetensors").writeText("x")
+        File(QingjianModelStore.modelsDir(user), ".${model.id}.old").mkdirs()
+        File(QingjianModelStore.modelsDir(user), ".${model.id}.download").mkdirs()
+        QingjianModelStore.deleteModel(user, model)
+        assertFalse(dir.exists())
+        assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.old").exists())
+        assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.download").exists())
+    }
 }

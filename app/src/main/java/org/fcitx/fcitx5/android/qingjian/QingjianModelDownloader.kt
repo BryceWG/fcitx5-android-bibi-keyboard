@@ -16,10 +16,7 @@ import java.security.MessageDigest
  */
 class QingjianModelDownloader(
     private val userDir: File,
-    private val hosts: List<String> = listOf(
-        "https://github.com/qingjian-team/qingjian-models/releases/download",
-        "https://gitee.com/qingjian-team/qingjian-models/releases/download",
-    ),
+    private val hosts: List<String> = QingjianDownloadSource.hosts(QingjianDownloadSource.AUTO),
 ) {
 
     fun install(

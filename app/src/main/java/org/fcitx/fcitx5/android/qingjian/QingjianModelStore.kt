@@ -18,6 +18,7 @@ data class QingjianSelection(
     val zhiyi_model: String = "zhiyi",
     val zhiyi_tier: String = "balanced",
     val scheme: String = "pinyin",
+    val context_memory_seconds: Long = 60,
 )
 
 @Serializable
@@ -37,6 +38,13 @@ object QingjianModelStore {
     fun modelsDir(userDir: File): File = File(userDir, "downloads/models")
 
     fun modelDir(userDir: File, id: String): File = File(modelsDir(userDir), id)
+
+    /** Removes installed model files and any temporary download/backup directory for this model. */
+    fun deleteModel(userDir: File, model: QingjianModel) {
+        modelDir(userDir, model.id).deleteRecursively()
+        File(modelsDir(userDir), ".${model.id}.old").deleteRecursively()
+        File(modelsDir(userDir), ".${model.id}.download").deleteRecursively()
+    }
 
     fun isInstalled(userDir: File, model: QingjianModel): Boolean =
         hasRequiredFiles(model, modelDir(userDir, model.id))
@@ -59,26 +67,45 @@ object QingjianModelStore {
         }
     }
 
-    fun writeScheme(userDir: File, scheme: String) {
+    fun readContextMemorySeconds(userDir: File): Long {
+        val file = File(userDir, "model.json")
+        if (!file.isFile) return 60
+        return try {
+            json.decodeFromString<QingjianSelection>(file.readText())
+                .context_memory_seconds.coerceAtLeast(0)
+        } catch (_: Exception) {
+            60
+        }
+    }
+
+    fun writeContextMemorySeconds(userDir: File, seconds: Long) {
+        val current = readRawSelection(userDir)
+        writeJson(userDir, json.encodeToString(current.copy(context_memory_seconds = seconds.coerceAtLeast(0))))
+    }
+
+    private fun readRawSelection(userDir: File): QingjianSelection {
         val target = File(userDir, "model.json")
-        val current = if (target.isFile) {
-            try {
-                json.decodeFromString<QingjianSelection>(target.readText())
-            } catch (_: Exception) {
-                QingjianSelection()
-            }
-        } else {
+        if (!target.isFile) return QingjianSelection()
+        return try {
+            json.decodeFromString<QingjianSelection>(target.readText())
+        } catch (_: Exception) {
             QingjianSelection()
         }
+    }
+
+    fun writeScheme(userDir: File, scheme: String) {
+        val current = readRawSelection(userDir)
         writeJson(userDir, json.encodeToString(current.copy(scheme = scheme)))
     }
 
     fun writeSelection(userDir: File, model: QingjianModel?) {
         val scheme = readScheme(userDir)
+        val contextMemory = readContextMemorySeconds(userDir)
         val text = if (model == null) {
             buildJsonObject {
                 put("enabled", false)
                 put("scheme", scheme)
+                put("context_memory_seconds", contextMemory)
             }.toString()
         } else {
             json.encodeToString(
@@ -88,6 +115,7 @@ object QingjianModelStore {
                     zhiyi_model = if (model.kind == "zhiyi") model.id else "zhiyi",
                     zhiyi_tier = model.tier ?: "balanced",
                     scheme = scheme,
+                    context_memory_seconds = contextMemory,
                 )
             )
         }
