@@ -24,7 +24,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 libc = "0.2.189"
-qingjian-predict.workspace = true
+qingjian-predict = { path = "../../../crates/qingjian-predict", default-features = false, features = ["rustls"] }
 
 # 日志文件只在 Server 本体（Linux / FreeBSD）里开
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]

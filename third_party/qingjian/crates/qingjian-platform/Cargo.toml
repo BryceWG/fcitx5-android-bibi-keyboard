@@ -15,7 +15,7 @@ bamboo-slip-i18n.workspace = true
 qingjian-core.workspace = true
 qingjian-dictionary.workspace = true
 qingjian-format.workspace = true
-qingjian-predict.workspace = true
+qingjian-predict = { path = "../qingjian-predict", default-features = false, features = ["rustls"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
