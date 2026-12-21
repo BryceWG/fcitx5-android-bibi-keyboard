@@ -2,6 +2,8 @@ package org.fcitx.fcitx5.android.qingjian
 
 import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -82,6 +84,38 @@ class QingjianModelDownloaderTest {
             assertEquals("{}", File(dir, "tokenizer.json").readText())
             assertEquals("{}", File(dir, "unified_vocab.json").readText())
             assertEquals("license", File(dir, "LICENSE").readText())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun failedDownloadLeavesNoInstalledModel() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/tag/part1") { exchange ->
+            exchange.sendResponseHeaders(404, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val user = Files.createTempDirectory("qj-download-fail").toFile()
+            val model = QingjianModel(
+                id = "zhiyi-missing",
+                tag = "tag",
+                kind = "zhiyi",
+                tier = "saver",
+                title = "测试",
+                summary = "s",
+                bytes = 1,
+                sha256 = "0".repeat(64),
+                parts = listOf(QingjianModelPart("part1", 1, "0".repeat(64))),
+            )
+            assertThrows(Exception::class.java) {
+                QingjianModelDownloader(user, listOf("http://127.0.0.1:${server.address.port}"))
+                    .install(model) { _, _ -> }
+            }
+            assertFalse(QingjianModelStore.isInstalled(user, model))
+            assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.download").exists())
         } finally {
             server.stop(0)
         }
