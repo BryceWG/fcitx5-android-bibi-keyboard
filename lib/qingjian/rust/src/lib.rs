@@ -10,7 +10,9 @@ use std::os::raw::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
-use qingjian_linux_server::{AssemblySpec, ModelDirs, Router, RouterConfig, assembly};
+use qingjian_linux_server::{
+    AssemblySpec, LanguageModelFiles, ModelDirs, Router, RouterConfig, assembly,
+};
 use qingjian_platform::protocol::linux::LINUX_UI_PROTOCOL;
 use qingjian_platform::protocol::{Frame, PROTOCOL_VERSION};
 use qingjian_platform::{Config, LocalModelConfig, UserDirs};
@@ -40,6 +42,13 @@ impl Bridge {
         user_dirs.prepare();
         let mut spec = AssemblySpec::new(dict);
         spec.user = Some(user_dirs.clone());
+        if let Some(root) = bundled_root {
+            spec.language_model = LanguageModelFiles::find_lite(root);
+            let english = root.join("english.qj");
+            if english.is_file() {
+                spec.english = Some(english);
+            }
+        }
         let engine = assembly::assemble(&spec).map_err(|error| error.to_string())?;
         let mut router = Router::new(engine, RouterConfig::from(&Config::default()));
         router.configure_local_model(

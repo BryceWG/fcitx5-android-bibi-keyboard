@@ -1,0 +1,112 @@
+use std::path::PathBuf;
+use std::thread;
+use std::time::Duration;
+
+use qingjian_bridge::Bridge;
+use qingjian_platform::{LocalModel, LocalModelConfig, ZhiyiTier};
+use serde_json::{Value, json};
+
+fn resources() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../lib/qingjian/data")
+}
+
+fn model_root() -> PathBuf {
+    std::env::var_os("QINGJIAN_TEST_MODEL_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp/qj-models"))
+}
+
+fn key(character: &str, virtual_key: u32) -> Value {
+    json!({
+        "LinuxEvent": {
+            "session": 1,
+            "event": {
+                "Key": {
+                    "event": {
+                        "virtual_key": virtual_key,
+                        "character": character,
+                        "modifiers": {
+                            "ctrl": false, "shift": false, "alt": false, "win": false,
+                            "caps": false, "english_mode": false
+                        }
+                    },
+                    "release": false,
+                    "selection_supported": true
+                }
+            }
+        }
+    })
+}
+
+fn smoke(model: LocalModelConfig, tag: &str) {
+    let root = model_root();
+    if !root.join("downloads/models").exists() || !resources().join("dict.qj").is_file() {
+        eprintln!("skipping {tag}: run tools/fetch-qingjian-data.sh and prepare {root:?}");
+        return;
+    }
+    let mut bridge = Bridge::new(
+        &resources().join("dict.qj"),
+        &root,
+        Some(&resources()),
+        model,
+    )
+    .expect("bridge");
+    let opened = bridge
+        .request(json!({"OpenSession": {"session": 1, "app": "smoke", "protocol": 11}}))
+        .expect("open");
+    assert_eq!(opened["Update"]["session"], 1);
+    bridge
+        .request(json!({
+            "LinuxHello": {"version": 3, "session": 1, "generation": 1, "context": "smoke-context"}
+        }))
+        .expect("hello");
+    bridge
+        .request(json!({
+            "LinuxEvent": {
+                "session": 1,
+                "event": {"Capabilities": {"sensitive": false, "password": false, "disabled": false}}
+            }
+        }))
+        .expect("capabilities");
+    bridge.request(key("n", 0x4e)).expect("n");
+    bridge.request(key("i", 0x49)).expect("i");
+    thread::sleep(Duration::from_secs(3));
+    let update = bridge
+        .request(json!({"Poll": {"session": 1}}))
+        .unwrap_or_else(|| panic!("no poll response for {tag}"));
+    assert!(
+        update["Update"]["frame"]["candidates"]["items"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty()),
+        "{tag}: no candidates after model load: {update}"
+    );
+    eprintln!("{tag}: model path attached; frame has candidates");
+}
+
+#[test]
+#[ignore = "requires fetched dict/LM and downloaded qingjian models"]
+fn zhiyi_saver_attaches() {
+    smoke(
+        LocalModelConfig {
+            enabled: true,
+            name: LocalModel::Zhiyi,
+            zhiyi_model: "zhiyi-feather".to_owned(),
+            zhiyi_tier: ZhiyiTier::Saver,
+            ..LocalModelConfig::default()
+        },
+        "zhiyi-feather",
+    );
+}
+
+#[test]
+#[ignore = "requires fetched dict/LM and downloaded qingjian models"]
+fn tongbian_attaches() {
+    smoke(
+        LocalModelConfig {
+            enabled: true,
+            name: LocalModel::Tongbian,
+            ..LocalModelConfig::default()
+        },
+        "hanzhang-tongbian",
+    );
+}
