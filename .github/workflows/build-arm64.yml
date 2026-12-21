@@ -26,14 +26,14 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
 
       - name: Setup Android environment
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android NDK and CMake
         run: |
-          sdkmanager --install "cmake;3.31.6"
+          sdkmanager --install "ndk;28.0.13004108" "cmake;3.31.6"
 
       - name: Install system dependencies
         run: |
