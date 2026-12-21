@@ -39,7 +39,8 @@ object QingjianModelStore {
         val dir = modelDir(userDir, model.id)
         return when (model.kind) {
             "tongbian" -> dir.listFiles()?.any { it.isFile && it.extension == "qjm" } == true
-            "zhiyi" -> File(dir, "model.safetensors").isFile && File(dir, "config.json").isFile
+            "zhiyi" -> listOf("model.safetensors", "config.json", "tokenizer.json", "unified_vocab.json")
+                .all { File(dir, it).isFile }
             else -> false
         }
     }

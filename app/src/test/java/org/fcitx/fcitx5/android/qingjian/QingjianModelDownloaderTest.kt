@@ -32,6 +32,8 @@ class QingjianModelDownloaderTest {
         for ((name, content) in listOf(
             "test/model.safetensors" to "weights",
             "test/config.json" to "{}",
+            "test/tokenizer.json" to "{}",
+            "test/unified_vocab.json" to "{}",
             "test/LICENSE" to "license",
         )) {
             val bytes = content.toByteArray()
@@ -77,6 +79,8 @@ class QingjianModelDownloaderTest {
             assertTrue(QingjianModelStore.isInstalled(user, model))
             assertEquals("weights", File(dir, "model.safetensors").readText())
             assertEquals("{}", File(dir, "config.json").readText())
+            assertEquals("{}", File(dir, "tokenizer.json").readText())
+            assertEquals("{}", File(dir, "unified_vocab.json").readText())
             assertEquals("license", File(dir, "LICENSE").readText())
         } finally {
             server.stop(0)

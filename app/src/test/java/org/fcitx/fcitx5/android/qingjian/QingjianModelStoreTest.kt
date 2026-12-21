@@ -48,6 +48,9 @@ class QingjianModelStoreTest {
         assertFalse(QingjianModelStore.isInstalled(user, zhiyi))
         File(zhiyiDir, "model.safetensors").writeText("x")
         File(zhiyiDir, "config.json").writeText("{}")
+        File(zhiyiDir, "tokenizer.json").writeText("{}")
+        assertFalse(QingjianModelStore.isInstalled(user, zhiyi))
+        File(zhiyiDir, "unified_vocab.json").writeText("{}")
         assertTrue(QingjianModelStore.isInstalled(user, zhiyi))
     }
 
