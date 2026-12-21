@@ -431,6 +431,7 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
     list->setLayoutHint(frame.value("layout", "horizontal") == "vertical" ? CandidateLayoutHint::Vertical : CandidateLayoutHint::Horizontal);
     nlohmann::json senses = nlohmann::json::array();
     const bool modelRescored = frame.value("model_rescored", false);
+    session->modelMarked = modelRescored;
     size_t index = 0;
     for (const auto &item : items) {
         std::string annotation;
@@ -530,8 +531,14 @@ void QingjianEngine::poll(const nlohmann::json *received) {
         const auto revision = identity.at("revision").get<uint64_t>();
         const uint64_t shown = session->displayIdentity.is_null() ? 0 : session->displayIdentity.at("revision").get<uint64_t>();
         if (revision < shown) throw std::runtime_error("poll identity");
-        // 版本号没动：帧内容没变，不重画也不重复回报。
-        if (revision == shown) return;
+        // 版本号没动：帧内容没变，不重画也不重复回报。但模型本轮参与了而内容恰好没变时，
+        // 仍需补一次带 ✦模型 标记的重画，否则用户感知不到模型工作。
+        if (revision == shown) {
+            if (update.at("frame").value("model_rescored", false) && !session->modelMarked) {
+                render(context, update.at("frame"));
+            }
+            return;
+        }
         session->displayIdentity = identity;
         if (update.at("frame").at("candidates").at("items").empty()) session->selectionText.clear();
         reason = "poll-display";
