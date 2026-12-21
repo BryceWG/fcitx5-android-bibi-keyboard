@@ -476,6 +476,12 @@ void AndroidFrontend::setCapabilityFlags(uint64_t flag) {
     activeIC_->setCapabilityFlags(CapabilityFlags(flag));
 }
 
+void AndroidFrontend::setSurroundingText(const std::string &text, uint32_t cursor, uint32_t anchor) {
+    if (!activeIC_) return;
+    activeIC_->surroundingText().setText(text, cursor, anchor);
+    activeIC_->updateSurroundingText();
+}
+
 void AndroidFrontend::setCandidateListCallback(const CandidateListCallback &callback) {
     candidateListCallback = callback;
 }

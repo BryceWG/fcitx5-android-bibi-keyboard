@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="qingjian_scheme_entries">
+        <item>全拼</item>
+        <item>小鹤双拼</item>
+        <item>自然码</item>
+        <item>微软双拼</item>
+        <item>搜狗双拼</item>
+        <item>智能 ABC</item>
+        <item>小浪双拼</item>
+        <item>首道双拼</item>
+        <item>拼音加加</item>
+        <item>紫光双拼</item>
+    </string-array>
+    <string-array name="qingjian_preedit_entries">
+        <item>行内 + 候选窗</item>
+        <item>仅行内</item>
+        <item>仅候选窗</item>
+    </string-array>
+    <string-array name="qingjian_layout_entries">
+        <item>竖排</item>
+        <item>横排</item>
+    </string-array>
+    <string-array name="qingjian_download_source_entries">
+        <item>自动（GitHub → Gitee）</item>
+        <item>GitHub</item>
+        <item>Gitee</item>
+    </string-array>
+</resources>

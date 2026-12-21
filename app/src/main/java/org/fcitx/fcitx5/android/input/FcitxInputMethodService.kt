@@ -46,6 +46,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
@@ -123,6 +124,30 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
+
+    private data class SurroundingSnapshot(val text: String, val cursor: Int)
+
+    /**
+     * The text before the caret, in UTF-8 (code point) offsets as fcitx expects. Reading is
+     * suppressed for password/sensitive fields even though qingjian also enforces privacy itself.
+     */
+    private fun readSurroundingText(): SurroundingSnapshot {
+        if (capabilityFlags.hasPasswordOrSensitive() || composing.isNotEmpty()) {
+            return SurroundingSnapshot("", 0)
+        }
+        val connection = currentInputConnection ?: return SurroundingSnapshot("", 0)
+        val text = try {
+            connection.getTextBeforeCursor(64, 0)?.toString() ?: ""
+        } catch (_: RuntimeException) {
+            ""
+        }
+        if (text.isEmpty()) return SurroundingSnapshot("", 0)
+        return SurroundingSnapshot(text, text.codePointCount(0, text.length))
+    }
+
+    private fun postSurroundingText(snapshot: SurroundingSnapshot) {
+        postFcitxJob { setSurroundingText(snapshot.text, snapshot.cursor, snapshot.cursor) }
+    }
 
     private val selection = CursorTracker()
 
@@ -772,6 +797,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         resetComposingState()
         val flags = CapabilityFlags.fromEditorInfo(attribute)
         capabilityFlags = flags
+        val surrounding = readSurroundingText()
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
         Timber.d("onStartInput: initialSel=${selection.current}, restarting=$restarting")
@@ -787,6 +813,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // EditorInfo can be different in onStartInput and onStartInputView,
             // especially in browsers
             setCapFlags(flags)
+            postSurroundingText(surrounding)
             // for hardware keyboard, focus to allow switching input methods before onStartInputView
             if (!isNullType) {
                 focus(true)
@@ -835,6 +862,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             cursorUpdateIndex
         )
         inputView?.updateSelection(newSelStart, newSelEnd)
+        // While composing, getTextBeforeCursor() includes our own preedit. Keep the last
+        // pre-composition snapshot instead of feeding pinyin into every engine's context.
+        if (composing.isEmpty() && candidatesStart < 0 && candidatesEnd < 0) {
+            postSurroundingText(readSurroundingText())
+        }
         VoiceInputClient.onEditorEvent(this)
     }
 

@@ -21,6 +21,12 @@ jobs:
         with:
           name: fcitx5-android
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+      - name: Set up Rust
+        run: |
+          nix develop .#noAS --command rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android
+          nix develop .#noAS --command rustup default 1.100.0
+      - name: Fetch pinned qingjian data
+        run: nix develop .#noAS --command ./tools/fetch-qingjian-data.sh
       - name: Build Release APK
         run: |
           nix develop .#noAS --command ./gradlew :app:assembleRelease

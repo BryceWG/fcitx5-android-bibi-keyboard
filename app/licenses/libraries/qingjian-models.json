@@ -1,0 +1,12 @@
+{
+    "uniqueId": "qingjian-team/qingjian-models",
+    "artifactVersion": "2026-12-02",
+    "description": "Qingjian local models downloaded by the user (Tongbian GPL-3.0, Zhiyi Apache-2.0)",
+    "name": "qingjian-team/qingjian-models",
+    "website": "https://github.com/qingjian-team/qingjian-models",
+    "tag": "native",
+    "licenses": [
+        "GPL-3.0-or-later",
+        "Apache-2.0"
+    ]
+}
