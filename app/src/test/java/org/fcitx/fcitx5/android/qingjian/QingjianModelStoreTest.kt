@@ -1,0 +1,72 @@
+package org.fcitx.fcitx5.android.qingjian
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class QingjianModelStoreTest {
+    private val catalogJson = """
+        {"models":[
+          {"id":"hanzhang-tongbian","tag":"t1","kind":"tongbian","tier":null,"title":"通变","summary":"s","bytes":10,"sha256":"a",
+           "parts":[{"name":"p1","bytes":10,"sha256":"a"}]},
+          {"id":"zhiyi-feather","tag":"t2","kind":"zhiyi","tier":"saver","title":"轻量","summary":"s","bytes":20,"sha256":"b",
+           "parts":[{"name":"p2","bytes":20,"sha256":"b"}]}
+        ]}
+    """.trimIndent()
+
+    private fun tempUser(): File = Files.createTempDirectory("qj-store").toFile()
+
+    @Test
+    fun catalogParsesAllModelEntries() {
+        val catalog = parseQingjianCatalog(catalogJson)
+        assertEquals(2, catalog.models.size)
+        assertEquals("zhiyi", catalog.models[1].kind)
+        assertEquals("saver", catalog.models[1].tier)
+    }
+
+    @Test
+    fun installedModelRequiresItsRealFiles() {
+        val user = tempUser()
+        val catalog = parseQingjianCatalog(catalogJson)
+        val tongbian = catalog.models[0]
+        val zhiyi = catalog.models[1]
+        assertFalse(QingjianModelStore.isInstalled(user, tongbian))
+
+        val dir = QingjianModelStore.modelDir(user, tongbian.id)
+        dir.mkdirs()
+        File(dir, "partial.qjm.part").writeText("x")
+        assertFalse(QingjianModelStore.isInstalled(user, tongbian))
+        File(dir, "hanzhang-tongbian-small.qjm").writeText("x")
+        assertTrue(QingjianModelStore.isInstalled(user, tongbian))
+
+        val zhiyiDir = QingjianModelStore.modelDir(user, zhiyi.id)
+        zhiyiDir.mkdirs()
+        assertFalse(QingjianModelStore.isInstalled(user, zhiyi))
+        File(zhiyiDir, "model.safetensors").writeText("x")
+        File(zhiyiDir, "config.json").writeText("{}")
+        assertTrue(QingjianModelStore.isInstalled(user, zhiyi))
+    }
+
+    @Test
+    fun selectionWritesRouterCompatibleConfig() {
+        val user = tempUser()
+        val catalog = parseQingjianCatalog(catalogJson)
+        QingjianModelStore.writeSelection(user, catalog.models[1])
+        val json = File(user, "model.json").readText()
+        assertTrue(json.contains("\"name\":\"zhiyi\""))
+        assertTrue(json.contains("\"zhiyi_model\":\"zhiyi-feather\""))
+        assertTrue(json.contains("\"zhiyi_tier\":\"saver\""))
+
+        QingjianModelStore.writeSelection(user, catalog.models[0])
+        val tongbian = File(user, "model.json").readText()
+        assertTrue(tongbian.contains("\"name\":\"tongbian\""))
+
+        QingjianModelStore.writeSelection(user, null)
+        assertNull(QingjianModelStore.readSelection(user))
+        assertFalse(File(user, "model.json").readText().contains("zhiyi"))
+    }
+}

@@ -362,4 +362,18 @@
     <string name="keyboard_height_percent_base">键盘高度百分比</string>
     <string name="display_metrics">显示指标 (Resources.getDisplayMetrics)</string>
     <string name="real_size">真实尺寸 (Display.getRealSize)</string>
+    <!-- Qingjian 本地模型 -->
+    <string name="qingjian_models">青简模型</string>
+    <string name="qingjian_models_local">本地模型</string>
+    <string name="qingjian_models_none">不使用本地模型（仅词库）</string>
+    <string name="qingjian_models_none_summary">最快，无需下载模型</string>
+    <string name="qingjian_models_installed">已安装，点击使用</string>
+    <string name="qingjian_models_selected">当前使用</string>
+    <string name="qingjian_models_download">点击下载 · %1$s</string>
+    <string name="qingjian_models_downloading">下载中 %1$d%%（%2$s / %3$s）</string>
+    <string name="qingjian_models_confirm_title">下载模型</string>
+    <string name="qingjian_models_confirm">下载 %1$s（%2$s）？模型保存在应用私有目录。</string>
+    <string name="qingjian_models_failed">下载失败：%1$s</string>
+    <string name="qingjian_models_switched">模型已切换，正在重启输入法</string>
+    <string name="qingjian_models_note">模型保存在应用私有目录；切换模型会重启 fcitx；下载会校验 SHA-256，不向服务器发送输入内容。</string>
 </resources>

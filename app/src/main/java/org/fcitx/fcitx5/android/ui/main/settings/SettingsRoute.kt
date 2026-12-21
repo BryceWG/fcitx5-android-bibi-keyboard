@@ -33,6 +33,7 @@ import org.fcitx.fcitx5.android.ui.main.settings.behavior.SymbolSettingsFragment
 import org.fcitx.fcitx5.android.ui.main.settings.global.GlobalConfigFragment
 import org.fcitx.fcitx5.android.ui.main.settings.im.InputMethodConfigFragment
 import org.fcitx.fcitx5.android.ui.main.settings.im.InputMethodListFragment
+import org.fcitx.fcitx5.android.ui.main.settings.qingjian.QingjianModelsFragment
 import org.fcitx.fcitx5.android.ui.main.settings.theme.ThemeFragment
 import org.fcitx.fcitx5.android.utils.config.ConfigDescriptor
 import org.fcitx.fcitx5.android.utils.parcelable
@@ -59,6 +60,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object AddonList : SettingsRoute()
+
+    @Serializable
+    data object QingjianModels : SettingsRoute()
 
     @Serializable
     data class AddonConfig(val name: String, val uniqueName: String) : SettingsRoute()
@@ -201,6 +205,9 @@ sealed class SettingsRoute : Parcelable {
                 label = ctx.getString(R.string.addons)
             }
             fragment<AddonConfigFragment, AddonConfig>()
+            fragment<QingjianModelsFragment, QingjianModels> {
+                label = ctx.getString(R.string.qingjian_models)
+            }
 
             /* ========== Android ========== */
 

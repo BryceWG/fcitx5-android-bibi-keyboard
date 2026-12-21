@@ -362,4 +362,18 @@
     <string name="keyboard_height_percent_base">Keyboard height percent base</string>
     <string name="display_metrics">Display metrics (Resources.getDisplayMetrics)</string>
     <string name="real_size">Real size (Display.getRealSize)</string>
+    <!-- Qingjian local models -->
+    <string name="qingjian_models">Qingjian models</string>
+    <string name="qingjian_models_local">Local models</string>
+    <string name="qingjian_models_none">No local model (word list only)</string>
+    <string name="qingjian_models_none_summary">Fastest, no model download</string>
+    <string name="qingjian_models_installed">Installed — tap to use</string>
+    <string name="qingjian_models_selected">In use</string>
+    <string name="qingjian_models_download">Tap to download · %1$s</string>
+    <string name="qingjian_models_downloading">Downloading %1$d%% (%2$s / %3$s)</string>
+    <string name="qingjian_models_confirm_title">Download model</string>
+    <string name="qingjian_models_confirm">Download %1$s (%2$s)? The model is stored in app-private storage.</string>
+    <string name="qingjian_models_failed">Download failed: %1$s</string>
+    <string name="qingjian_models_switched">Model switched; restarting the input method</string>
+    <string name="qingjian_models_note">Models are stored in app-private storage. Switching a model restarts fcitx; download finishes with a checksum verification and never sends text to a server.</string>
 </resources>
