@@ -16,6 +16,8 @@ Scope and verification: 0.3.0 was validated with 65 focused JVM tests (0 failure
 
 Upstream sync: this fork now tracks both official `fcitx5-android/fcitx5-android` and `BryceWG/fcitx5-android-bibi-keyboard`; the current audit, fork-only invariants, conflict hotspots and merge procedure are documented in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
+Developer handoff / knowledge base: [FORK_KNOWLEDGE_BASE.md](FORK_KNOWLEDGE_BASE.md) (current state, code map, invariants, tests, release and multi-terminal workflow).
+
 ## Download
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)

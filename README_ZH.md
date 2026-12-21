@@ -18,6 +18,8 @@
 
 上游同步：本 fork 现在同时跟踪官方 `fcitx5-android/fcitx5-android` 与 `BryceWG/fcitx5-android-bibi-keyboard`；当前审计、fork 定制不变量、冲突热点与合并流程见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。
 
+开发交接/知识库：[FORK_KNOWLEDGE_BASE.md](FORK_KNOWLEDGE_BASE.md)（当前状态、代码地图、防回归红线、测试、发布与多终端约定）。
+
 ## 下载
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
