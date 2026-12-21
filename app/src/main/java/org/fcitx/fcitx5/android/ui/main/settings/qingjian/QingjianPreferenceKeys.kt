@@ -32,6 +32,7 @@ object QingjianPreferenceKeys {
     const val RESET = "qingjian_reset"
     const val NOTE = "qingjian_note"
     const val MODEL_STATUS = "qingjian_model_status"
+    const val INPUT_METHOD = "qingjian_input_method"
     const val MODEL_HELP = "qingjian_model_help"
 
     fun model(id: String): String = MODEL_PREFIX + id
@@ -56,6 +57,7 @@ object QingjianPreferenceKeys {
         RESET,
         NOTE,
         MODEL_STATUS,
+        INPUT_METHOD,
         MODEL_HELP,
     )
 }

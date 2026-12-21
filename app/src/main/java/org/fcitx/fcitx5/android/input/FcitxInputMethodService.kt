@@ -64,6 +64,8 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.qingjian.QingjianInputMethods
+import org.fcitx.fcitx5.android.qingjian.QingjianModelStore
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.link.AsrkbClipboardSyncBridge
@@ -231,6 +233,22 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         return job
     }
 
+    /**
+     * The local model only runs inside the 青简 input method. When a model is selected, make
+     * sure 青简 is enabled in the current group and active, even for profiles that defaulted
+     * to Pinyin before this addon was available.
+     */
+    private fun ensureQingjianInputMethodForSelectedModel() {
+        if (QingjianModelStore.readSelection(QingjianModelStore.userDir(this)) == null) return
+        postFcitxJob {
+            if (inputMethodEntryCached.uniqueName != QingjianInputMethods.QINGJIAN &&
+                !ensureInputMethod(QingjianInputMethods.QINGJIAN)
+            ) {
+                Timber.w("Failed to switch to the Qingjian input method")
+            }
+        }
+    }
+
     override fun onCreate() {
         fcitx = FcitxDaemon.connect(javaClass.name)
         lifecycleScope.launch {
@@ -252,6 +270,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 SubtypeManager.syncWith(enabledIme())
             }
         }
+        ensureQingjianInputMethodForSelectedModel()
         super.onCreate()
         asrkbClipboardSyncBridge.create()
         decorView = window.window!!.decorView
@@ -788,6 +807,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        ensureQingjianInputMethodForSelectedModel()
         VoiceInputClient.onStartInput(attribute, restarting)
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
@@ -823,6 +843,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
+        ensureQingjianInputMethodForSelectedModel()
         postFcitxJob {
             focus(true)
         }

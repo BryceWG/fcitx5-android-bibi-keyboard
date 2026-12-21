@@ -41,3 +41,17 @@ C++ `Connection` → Rust `Bridge` → `third_party/qingjian` 的 Loader/Router/
 - 设置页“模型工作状态”是否显示“模型已在 fcitx 中加载”。
 - 模型加载失败/文件缺失时状态是否为未确认/缺失，不再显示“当前使用”。
 - 取消下载后不自动切换模型；下载期间切换“不使用本地模型”不受影响（当前仍需确认该交互）。
+
+## v0.5.5 真机日志复盘（v0.5.6 修复）
+
+用户提供的 v0.5.5 日志（`I/fcitx5`）显示 fcitx 只加载了 `pinyin` addon（以及 clipboard/pinyinhelper/...），**从未加载 `qingjian` addon**；键盘空格键标签为「拼音」，即当前输入法是内置 Pinyin，而不是「青简」。此前模型验证只覆盖了 Rust/C++ 桥与 fixture，没有验证 Android 上实际启用的输入法，因此模型设置从未被调用；设置页“未确认加载”是正确告警。根因：
+
+- `qingjian.conf` 原为 `OnDemand=True`，而 `default/zh_CN` 默认输入法是 `pinyin`/`rime`；没有 profile 引用时 addon 永远不会加载，`青简` 输入法不可见，模型不可能生效。
+- 用户已有 profile 选中拼音；即使 addon 可加载，也需要迁移到青简。
+
+v0.5.6 修复：
+
+1. `qingjian` addon 改为 `OnDemand=False`，随 fcitx 启动加载；中文默认输入法通过 `app/build.gradle.kts` 的 `modifyFiles` 改为 `0=qingjian, 1=pinyin, 2=rime`。
+2. 新增原生 `ensureInputMethod(ime)` / JNI `ensureInputMethodNative`：加载 addon、把青简加入当前组、设为默认并持久化 profile、切换当前 InputContext。
+3. `FcitxInputMethodService` 在 `onCreate`/`onStartInput`/`onStartInputView` 检测到已选本地模型时自动调用；设置页新增“当前输入法”行，显示当前输入法并支持点击切换到青简。
+4. 模型帮助/文档补充“模型只在青简输入法下生效”；新增 `QingjianInputMethodConfigTest` 防回归。

@@ -446,10 +446,16 @@
 
 A candidate prefixed with ✦模型 is from the local model (reranked or generated) in that round. Short words often look unchanged.
 
-After changing/downloading a model, fcitx restarts automatically.</string>
+Selecting a model also enables and switches to the 青简 input method automatically. The model does not run under the built-in 拼音 input method. If the space bar still shows “拼音”, reopen the keyboard or select 青简 in Settings → Input Method. After changing/downloading a model, fcitx restarts automatically.</string>
     <string name="qingjian_restart_failed">Could not restart fcitx; reopen the keyboard or retry.</string>
     <string name="qingjian_models_selected_missing">Selected — files missing</string>
     <string name="qingjian_model_status_loaded">model loaded in fcitx</string>
     <string name="qingjian_model_status_loading">waiting for fcitx to finish loading</string>
-    <string name="qingjian_model_status_not_loaded">not confirmed loaded (fcitx stopped or model load failed)</string>
+    <string name="qingjian_model_status_not_loaded">not confirmed loaded (use the 青简 input method and pause once; fcitx may be stopped or loading failed)</string>
+    <string name="qingjian_model_ime_title">Input method</string>
+    <string name="qingjian_model_ime_current">Current input method: %1$s</string>
+    <string name="qingjian_model_ime_wrong">Current input method: %1$s (the model only runs under 青简; tap to switch)</string>
+    <string name="qingjian_model_ime_unavailable">Input method state unavailable; reopen the keyboard</string>
+    <string name="qingjian_model_ime_switched">Switched to 青简; open the keyboard and type</string>
+    <string name="qingjian_model_ime_failed">Could not switch to 青简; reopen the keyboard or choose it in Settings → Input Method</string>
 </resources>
