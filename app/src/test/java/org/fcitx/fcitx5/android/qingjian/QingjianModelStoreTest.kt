@@ -60,6 +60,10 @@ class QingjianModelStoreTest {
         assertTrue(json.contains("\"name\":\"zhiyi\""))
         assertTrue(json.contains("\"zhiyi_model\":\"zhiyi-feather\""))
         assertTrue(json.contains("\"zhiyi_tier\":\"saver\""))
+        val selected = QingjianModelStore.readSelection(user)
+        assertEquals("zhiyi", selected?.kind)
+        assertEquals("zhiyi-feather", selected?.id)
+        assertEquals("saver", selected?.tier)
 
         QingjianModelStore.writeSelection(user, catalog.models[0])
         val tongbian = File(user, "model.json").readText()
