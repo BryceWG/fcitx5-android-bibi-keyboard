@@ -47,11 +47,19 @@ jobs:
       - name: Install Android NDK and CMake
         run: sdkmanager --install "ndk;28.0.13004108" "cmake;3.31.6"
 
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
       - name: Validate release scripts
         run: python3 scripts/test_auto_release.py
+
+      - name: Qingjian bridge tests
+        run: cargo test --test protocol --manifest-path lib/qingjian/rust/Cargo.toml
 
       - name: Unit tests
         # ThemeSerializationTest.version2 is a pre-existing baseline failure
@@ -64,6 +72,7 @@ jobs:
             --tests "*VoiceInputRoutingTest*" \
             --tests "*BibiRecognitionServiceResolverTest*" \
             --tests "*StringEscapeTest*" \
+            --tests "*Qingjian*Test*" \
             --no-daemon --console=plain
 
       - name: Upload unit test reports
