@@ -365,12 +365,11 @@
     <!-- Qingjian 本地模型 -->
     <string name="qingjian_settings">青简</string>
     <string name="qingjian_models">青简模型</string>
-    <string name="qingjian_models_local">本地模型</string>
     <string name="qingjian_models_none">不使用本地模型（仅词库）</string>
     <string name="qingjian_models_none_summary">最快，无需下载模型</string>
     <string name="qingjian_models_installed">已安装，点击使用</string>
-    <string name="qingjian_models_selected">当前使用</string>
-    <string name="qingjian_models_download">点击下载 · %1$s</string>
+    <string name="qingjian_models_selected">当前选择</string>
+    <string name="qingjian_models_download">点击下载 · %1$s · %2$s</string>
     <string name="qingjian_models_downloading">下载中 %1$d%%（%2$s / %3$s）</string>
     <string name="qingjian_models_confirm_title">下载模型</string>
     <string name="qingjian_models_confirm">下载 %1$s（%2$s）？模型保存在应用私有目录。</string>
@@ -379,7 +378,6 @@
     <string name="qingjian_models_note">模型保存在应用私有目录；切换模型会重启 fcitx；下载会校验 SHA-256，不向服务器发送输入内容。</string>
     <string name="qingjian_scheme">拼音方案</string>
     <string name="qingjian_scheme_category">输入方案</string>
-    <string name="qingjian_scheme_note">全拼或双拼键位；更换后会重启 fcitx。</string>
     <string name="qingjian_models_category">模型</string>
     <string name="qingjian_behavior_category">常用输入行为</string>
     <string name="qingjian_download_category">下载与通知</string>
@@ -404,7 +402,6 @@
     <string name="qingjian_context_memory_invalid">请输入非负整数</string>
     <string name="qingjian_settings_saved">设置已保存，将重启 fcitx</string>
     <string name="qingjian_download_source">下载源</string>
-    <string name="qingjian_download_source_summary">下一次模型下载使用</string>
     <string name="qingjian_notification_permission">通知权限</string>
     <string name="qingjian_notification_granted">已允许；可显示下载进度通知</string>
     <string name="qingjian_notification_denied">未允许；下载仍会继续，但通知不可见</string>
@@ -438,7 +435,6 @@
     <string name="qingjian_storage_title">已安装模型</string>
     <string name="qingjian_model_status_title">模型工作状态</string>
     <string name="qingjian_model_status_none">未选择本地模型。请在上方选择；修改后重启 fcitx 生效。</string>
-    <string name="qingjian_model_status_installed">模型文件已安装</string>
     <string name="qingjian_model_status_missing">已选择，但模型文件缺失，请重新下载</string>
     <string name="qingjian_model_status_summary">%1$s · %2$s。候选前的 ✦模型 表示本轮经过本地模型重排或生成；停键片刻后结果才到达。</string>
     <string name="qingjian_model_help_title">如何测试模型</string>
@@ -451,4 +447,9 @@
 候选前出现 ✦模型 表示该轮由本地模型参与（重排或生成）。短词通常看不出变化。
 
 修改或下载模型后会自动重启 fcitx。</string>
+    <string name="qingjian_restart_failed">fcitx 重启失败，请重新打开键盘或重试。</string>
+    <string name="qingjian_models_selected_missing">已选择，但模型文件缺失</string>
+    <string name="qingjian_model_status_loaded">模型已在 fcitx 中加载</string>
+    <string name="qingjian_model_status_loading">等待 fcitx 加载完成</string>
+    <string name="qingjian_model_status_not_loaded">未确认加载（fcitx 未运行或模型加载失败）</string>
 </resources>

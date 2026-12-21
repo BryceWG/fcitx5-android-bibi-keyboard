@@ -6,8 +6,7 @@
 use std::time::{Duration, Instant};
 
 pub(super) use qingjian_core::{
-    RESCORE_DEBOUNCE as DEBOUNCE, RESCORE_MAX_WAIT as MAX_WAIT,
-    RESCORE_POLL_INTERVAL as POLL_INTERVAL,
+    RESCORE_DEBOUNCE as DEBOUNCE, RESCORE_POLL_INTERVAL as POLL_INTERVAL,
 };
 
 /// 重排的进行态。
@@ -40,12 +39,6 @@ impl RescoreState {
 
     pub(super) fn polling(&self) -> bool {
         self.polling_since.is_some()
-    }
-
-    /// 等结果等太久了。
-    pub(super) fn expired(&self) -> bool {
-        self.polling_since
-            .is_some_and(|since| since.elapsed() > MAX_WAIT)
     }
 
     /// 什么都不等。

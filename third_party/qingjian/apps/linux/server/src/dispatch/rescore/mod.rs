@@ -153,13 +153,9 @@ impl Router {
         self.engine.has_choice_model()
     }
 
+    /// 当前句子模型是否是直接生成整句的模型（通变 P2C）。
     pub fn has_generative_sentence_model(&self) -> bool {
         self.engine.has_generative_sentence_model()
-    }
-
-    /// 最近一次查询是否有本地模型参与（重排、生成或知意选词），供前端做诊断提示。
-    pub fn last_model_used(&self) -> bool {
-        self.engine.last_model_used()
     }
 
     /// 当前生效的知意档位。
@@ -249,11 +245,8 @@ impl Router {
             return;
         }
         if !self.engine.poll_rescoring() {
-            // 等太久多半是前文变了（上屏后接着打下一段）、结果作废；真卡住也只是这轮不重排
-            if self.rescore.expired() {
-                tracing::debug!("local model rescoring timed out, skipping this round");
-                self.rescore.stop();
-            }
+            // 生成式模型（通变）在长句上可能超过旧的 2 秒上限；不要停掉轮询，
+            // 否则晚到的结果会被永久丢弃。继续等，用户上屏/清空时 stop_rescoring 会收尾。
             return;
         }
         self.rescore.stop();
@@ -272,6 +265,7 @@ impl Router {
         let Ok(mut query) = self.engine.query() else {
             return;
         };
+        self.frame_model_used = self.engine.last_model_used();
         let Some(Composed::Candidates {
             preedit,
             cursor,

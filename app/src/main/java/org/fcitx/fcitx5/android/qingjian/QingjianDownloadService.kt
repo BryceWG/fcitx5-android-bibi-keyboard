@@ -22,10 +22,19 @@ import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 
 class QingjianDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
     private var job: Job? = null
+
+    @Volatile
     private var generation = 0L
+
+    @Volatile
     private var running = false
+
+    @Volatile
     private var currentModelId: String? = null
+
+    @Volatile
     private var currentControl: QingjianDownloadControl? = null
 
     override fun onCreate() {
@@ -60,7 +69,7 @@ class QingjianDownloadService : Service() {
         currentControl = control
         currentModelId = modelId
         running = true
-        QingjianDownloadState.start(modelId, model.bytes)
+        QingjianDownloadState.start(modelId, model.bytes, activeGeneration)
         val initial = QingjianDownloadNotifications.progress(this, model, 0, model.bytes)
         try {
             ServiceCompat.startForeground(
@@ -77,7 +86,7 @@ class QingjianDownloadService : Service() {
             running = false
             currentModelId = null
             currentControl = null
-            QingjianDownloadState.finish(modelId, QingjianDownloadStatus.FAILED, error.message)
+            QingjianDownloadState.finish(modelId, QingjianDownloadStatus.FAILED, error.message, activeGeneration)
             QingjianDownloadNotifications.notify(
                 this,
                 QingjianDownloadNotifications.failed(this, model, error.message),
@@ -100,7 +109,7 @@ class QingjianDownloadService : Service() {
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastNotify >= 500 || done >= total) {
                         lastNotify = now
-                        QingjianDownloadState.progress(modelId, done, total)
+                        QingjianDownloadState.progress(modelId, done, total, activeGeneration)
                         QingjianDownloadNotifications.notify(
                             this@QingjianDownloadService,
                             QingjianDownloadNotifications.progress(
@@ -112,15 +121,48 @@ class QingjianDownloadService : Service() {
                         )
                     }
                 }
-                if (!current()) return@launch
+                if (!current() || control.isCancelled || !isActive) return@launch
+                val previous = QingjianModelStore.readSelection(userDir)
                 QingjianModelStore.writeSelection(userDir, model)
-                try {
-                    FcitxDaemon.restartFcitx()
-                } catch (_: Exception) {
-                    // The model stays installed; the next fcitx start will pick it up.
+                if (!current() || control.isCancelled || !isActive) {
+                    QingjianModelStore.restoreSelection(userDir, previous)
+                    return@launch
                 }
-                if (!current()) return@launch
-                QingjianDownloadState.finish(modelId, QingjianDownloadStatus.SUCCEEDED)
+                val restarted = try {
+                    FcitxDaemon.restartFcitxBlocking()
+                } catch (_: Exception) {
+                    false
+                }
+                if (!current() || control.isCancelled || !isActive) {
+                    QingjianModelStore.restoreSelection(userDir, previous)
+                    if (restarted) {
+                        try {
+                            FcitxDaemon.restartFcitxBlocking()
+                        } catch (_: Exception) {
+                            // Best effort: the restored selection is read on the next start.
+                        }
+                    }
+                    return@launch
+                }
+                if (!restarted) {
+                    QingjianDownloadState.finish(
+                        modelId,
+                        QingjianDownloadStatus.FAILED,
+                        "fcitx restart failed",
+                        activeGeneration,
+                    )
+                    QingjianDownloadNotifications.notify(
+                        this@QingjianDownloadService,
+                        QingjianDownloadNotifications.failed(
+                            this@QingjianDownloadService,
+                            model,
+                            "fcitx restart failed",
+                        ),
+                    )
+                    ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
+                    return@launch
+                }
+                QingjianDownloadState.finish(modelId, QingjianDownloadStatus.SUCCEEDED, attempt = activeGeneration)
                 QingjianDownloadNotifications.notify(
                     this@QingjianDownloadService,
                     QingjianDownloadNotifications.completed(this@QingjianDownloadService, model),
@@ -128,7 +170,7 @@ class QingjianDownloadService : Service() {
                 ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_DETACH)
             } catch (error: CancellationException) {
                 if (current()) {
-                    QingjianDownloadState.finish(modelId, QingjianDownloadStatus.CANCELLED)
+                    QingjianDownloadState.finish(modelId, QingjianDownloadStatus.CANCELLED, attempt = activeGeneration)
                     QingjianDownloadNotifications.cancelNotification(this@QingjianDownloadService)
                     ServiceCompat.stopForeground(this@QingjianDownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 }
@@ -139,6 +181,7 @@ class QingjianDownloadService : Service() {
                         modelId,
                         QingjianDownloadStatus.FAILED,
                         error.message,
+                        activeGeneration,
                     )
                     QingjianDownloadNotifications.notify(
                         this@QingjianDownloadService,
@@ -166,14 +209,19 @@ class QingjianDownloadService : Service() {
         if (modelId != null && currentModelId != null && currentModelId != modelId) return
         if (running) {
             val id = currentModelId
+            val attempt = generation
+            // Invalidate the old attempt before waking it: a late success/failure must not
+            // overwrite CANCELLED, select the model, or restart fcitx.
+            ++generation
             currentControl?.cancel()
             job?.cancel()
             currentControl = null
             running = false
             currentModelId = null
-            id?.let { QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED) }
+            id?.let { QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED, attempt = attempt) }
             QingjianDownloadNotifications.cancelNotification(this)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
         } else {
             QingjianDownloadState.idle()
             QingjianDownloadNotifications.cancelNotification(this)
@@ -183,10 +231,13 @@ class QingjianDownloadService : Service() {
 
     override fun onDestroy() {
         if (running) {
+            val attempt = generation
             ++generation
             currentControl?.cancel()
             job?.cancel()
-            currentModelId?.let { QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED) }
+            currentModelId?.let {
+                QingjianDownloadState.finish(it, QingjianDownloadStatus.CANCELLED, attempt = attempt)
+            }
             currentControl = null
             running = false
             currentModelId = null

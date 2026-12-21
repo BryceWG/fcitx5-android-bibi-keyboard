@@ -15,11 +15,16 @@ Android 交叉编译时 `qingjian-predict` 默认走 `native-tls` / OpenSSL，�
 qingjian-predict = { path = "...", default-features = false, features = ["rustls"] }
 ```
 
-另有一个只读诊断补丁（不改变候选生成行为）：
+另有若干小补丁（不改变候选生成/排序语义，只修复 Android 调用链与补充只读状态）：
 
-- `third_party/qingjian/crates/qingjian-core/src/engine/query/mod.rs`：增加 `Engine::last_model_used()`，返回最近一次查询是否有本地模型参与（重排、选词或生成）。
-- `third_party/qingjian/apps/linux/server/src/dispatch/rescore/mod.rs`：增加 `Router::last_model_used()` 转发该状态；另加 `has_generative_sentence_model()` 供诊断。
-- `lib/qingjian/rust/src/lib.rs` 在响应帧里附加 `model_rescored` 字段，Android addon 据此在候选前显示 `✦模型`；Linux 客户端会忽略未知字段。
+- `crates/qingjian-core/src/engine/query/mod.rs`：增加 `Engine::last_model_used()`，查询开头清零；用于记录本轮是否有本地模型参与（重排、选词、生成或字分布 `char_table`）。
+- `crates/qingjian-core/src/engine/choice/mod.rs`：`char_table` 命中缓存并参与整句路径打分时置 `last_model_used=true`。
+- `crates/qingjian-core/src/engine/{rescoring,generating}/...`：重排/生成路径置位 `last_model_used`。
+- `crates/qingjian-platform/src/protocol/frame/mod.rs`：`Frame` 增加向后兼容的 `model_rescored: bool`（`#[serde(default)]`），由产生该帧的那轮查询决定，仅第 0 页可为真。
+- `apps/linux/server/src/dispatch/{mod,composed,rescore}/...`：Router 保存 `frame_model_used`，在 `recompose` / `requery_rescored` 后更新；空组句、翻译帧、翻页帧不再复用旧标记。
+- `apps/linux/server/src/dispatch/rescore/mod.rs`：移除 2 秒超时后停止轮询的行为，晚到的生成结果仍会触发一次 `requery_rescored`，避免长句通变结果被永久丢弃。
+- `lib/qingjian/rust/src/lib.rs`：不再在响应末尾递归注入旧标志（改为读取 Frame 自带字段）；把 `sentence_loaded/choice_loaded/generative/enabled/name/zhiyi_model/zhiyi_tier` 写入 `<user>/model-status.json`，设置页据此显示真实加载状态。
+- `apps/linux/server/src/dispatch/rescore/mod.rs` 的 `Router::has_generative_sentence_model()` 与 `Engine::has_generative_sentence_model()` 供状态文件使用。
 
 其余青简源码保持不变。升级上游时：
 

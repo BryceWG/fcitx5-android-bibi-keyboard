@@ -11,7 +11,7 @@
 3. **下载管理与恢复**：下载源选择（自动 / GitHub / Gitee）、已安装模型删除、恢复默认输入/下载设置、通知权限状态入口。
 4. **发布**：review + PR CI 全部通过后合并 PR，由仓库 auto-release 工作流生成 `v0.5.0` GitHub Release（签名 arm64 APK、tag、CHANGELOG/release notes）。
 
-范围外：不接入青简自绘键盘、九宫格/滑行/语音/翻译/剪贴板/统计/云联想；不修改青简上游源码（仅保留已记录的 rustls 构建补丁）；不改变 `applicationId`、语音/AIDL、SyncClipboard 兼容性。
+范围外：不接入青简自绘键盘、九宫格/滑行/语音/翻译/剪贴板/统计/云联想；青简上游只保留 `docs/qingjian/UPSTREAM.md` 记录的 rustls 构建补丁与只读模型参与/状态补丁；不改变 `applicationId`、语音/AIDL、SyncClipboard 兼容性。
 
 ## 2. 设置范围
 
@@ -71,7 +71,7 @@ C++ Connection::config()                     │
 - C++ `Connection::config()` 读取两个 JSON，构造 C ABI 配置：
   - `model` 对象（保持现有 `LocalModelConfig` 序列化字段）；
   - `scheme`；
-  - `general` 对象（上表 8 个输入字段）。
+  - `general` 对象（上表 9 个输入字段）。
 - Rust `CreateConfig` 增加 `general`；`Bridge::new_with_settings(...)` 用 `Config::default()` 覆盖字段后创建 engine/Router，并设置 `context_memory_seconds`。现有 `Bridge::new`/`new_with_scheme` 保留为默认 general 的兼容包装，测试不回归。
 
 ### 3.3 设置写入/默认值
@@ -90,7 +90,7 @@ C++ Connection::config()                     │
   - `ACTION_DOWNLOAD`（带 model id）与 `ACTION_CANCEL`；
   - 在 `onStartCommand` 立即 `startForeground`；
   - 用 `CoroutineScope(SupervisorJob() + Dispatchers.IO)` 执行 `QingjianModelDownloader`；
-  - 进度更新 `StateFlow` 并节流更新通知（约 500 ms/1% 取较慢者，避免高频 binder）；
+  - 进度更新 `StateFlow` 并节流更新通知（距上次通知至少 500 ms，或下载完成时立即更新，避免高频 binder）；
   - 完成后写 `model.json`（沿用现有自动选中行为）、重启 fcitx、发完成通知；失败发失败通知；取消清理临时目录并移除通知；
   - 同一时刻只允许一个下载；服务销毁时取消任务并清理通知。
 - `QingjianDownloadSource`（纯 Kotlin helper）：`auto` → GitHub 后 Gitee；`github`/`gitee` → 仅对应源；供服务、UI 和单元测试复用。
@@ -109,7 +109,7 @@ C++ Connection::config()                     │
 
 - 模型行状态：未安装（显示大小，点击确认并下载）、已安装未选中（点击选择）、已选中（显示已选中）、下载中（显示进度/可取消）。
 - 设置页收集 `QingjianDownloadState`；离开再返回仍能看到运行中/完成/失败状态；完成时刷新模型列表和选中状态。
-- 下载确认对话框继续显示模型大小与“下载/取消”，移动网络不额外拦截（用户已选允许移动网络）。
+- 下载确认对话框显示模型大小与“下载/取消”；当前没有移动网络专用开关，下载按系统网络策略进行。
 
 ## 5. 设置页信息架构
 
@@ -150,7 +150,7 @@ C++ Connection::config()                     │
 - Rust：`lib/qingjian/rust/src/lib.rs`（`GeneralSettings`、`new_with_settings`、engine setters）、`tests/protocol.rs` 等测试
 - C++：`lib/qingjian/src/main/cpp/ipc/connection.cpp`（读取 `settings.json`、传 `general`；`model.json` 透传 context memory）
 - 文档：`docs/qingjian/README.md`、`docs/qingjian/ARCHITECTURE.md`、`docs/qingjian/README` 设置位置
-- 测试：`QingjianSettingsStoreTest.kt`、`QingjianModelStoreTest.kt`（context 保留）、`QingjianDownloadSourceTest.kt`、`QingjianDownloaderTest.kt`、Rust bridge 配置测试
+- 测试：`QingjianSettingsStoreTest.kt`、`QingjianModelStoreTest.kt`（context 保留）、`QingjianDownloadSourceTest.kt`、`QingjianModelDownloaderTest.kt`、`QingjianModelStateTest.kt`（下载状态 attempt）、Rust bridge 配置/模型 smoke 测试
 
 ## 7. 测试与验收
 

@@ -22,6 +22,7 @@ data class QingjianDownloadSnapshot(
     val total: Long = 0,
     val status: QingjianDownloadStatus = QingjianDownloadStatus.IDLE,
     val error: String? = null,
+    val attempt: Long = 0,
 )
 
 /** Process-local download state shared by the foreground service and settings screen. */
@@ -29,18 +30,22 @@ object QingjianDownloadState {
     private val _state = MutableStateFlow(QingjianDownloadSnapshot())
     val state: StateFlow<QingjianDownloadSnapshot> = _state.asStateFlow()
 
-    fun start(modelId: String, total: Long) {
+    fun start(modelId: String, total: Long, attempt: Long = 0) {
         _state.value = QingjianDownloadSnapshot(
             modelId = modelId,
             downloaded = 0,
             total = total,
             status = QingjianDownloadStatus.RUNNING,
+            attempt = attempt,
         )
     }
 
-    fun progress(modelId: String, downloaded: Long, total: Long) {
+    fun progress(modelId: String, downloaded: Long, total: Long, attempt: Long = 0) {
         _state.update { current ->
-            if (current.modelId == modelId && current.status == QingjianDownloadStatus.RUNNING) {
+            if (current.modelId == modelId &&
+                current.attempt == attempt &&
+                current.status == QingjianDownloadStatus.RUNNING
+            ) {
                 current.copy(downloaded = downloaded, total = total)
             } else {
                 current
@@ -48,9 +53,9 @@ object QingjianDownloadState {
         }
     }
 
-    fun finish(modelId: String, status: QingjianDownloadStatus, error: String? = null) {
+    fun finish(modelId: String, status: QingjianDownloadStatus, error: String? = null, attempt: Long = 0) {
         _state.update { current ->
-            if (current.modelId == modelId) {
+            if (current.modelId == modelId && current.attempt == attempt) {
                 current.copy(status = status, error = error)
             } else {
                 current

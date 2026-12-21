@@ -11,7 +11,6 @@ class SharedConnection {
 public:
     Connection connection;
 
-    std::unique_ptr<fcitx::EventSourceIO> watcher;
 
     std::unique_ptr<fcitx::EventSource> deferred;
 

@@ -22,7 +22,7 @@ Developer handoff / knowledge base: [FORK_KNOWLEDGE_BASE.md](FORK_KNOWLEDGE_BASE
 
 This repository is the **BibiKeyboard fork** of fcitx5-android maintained at [Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard); upstream [fcitx5-android/fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) remains the base. The local input engine and models added here come from the Qingjian project:
 
-- **Engine/core source**: [qingjian-team/qingjian](https://github.com/qingjian-team/qingjian), pinned to commit `e5467ebc` (0.4.2-dev) and vendored under `third_party/qingjian/`. Only a two-line `rustls` build patch is applied; no Qingjian UI, keyboard, or extra input features are included.
+- **Engine/core source**: [qingjian-team/qingjian](https://github.com/qingjian-team/qingjian), pinned to commit `e5467ebc` (0.4.2-dev) and vendored under `third_party/qingjian/`. Only the documented small upstream patches are applied (the `rustls` build patch plus the read-only model-activity/status patches in `docs/qingjian/UPSTREAM.md`); no Qingjian UI, keyboard, or extra input features are included.
 - **Android bridge/addon**: `lib/qingjian/rust/` (C ABI wrapping Qingjian's Linux router) and `lib/qingjian/src/main/cpp/` (thin fcitx5 addon port), both GPL-3.0-or-later.
 - **Models**: 含章·通变 and 知意 (`zhiyi-feather`, `zhiyi-flash`, `zhiyi-pumpkin`) are downloaded on demand from [qingjian-team/qingjian-models](https://github.com/qingjian-team/qingjian-models); model weights are not bundled in the APK. 通变 is GPL-3.0-or-later; 知意 is Apache-2.0.
 - **Pinned data**: the dictionary and language-model files are fetched by `tools/fetch-qingjian-data.sh` from Qingjian's v0.4.1 Android release with pinned SHA-256 checks.

@@ -32,4 +32,17 @@ class QingjianDownloadStateTest {
         assertNull(QingjianDownloadState.state.value.modelId)
         assertEquals(QingjianDownloadStatus.IDLE, QingjianDownloadState.state.value.status)
     }
+
+    @Test
+    fun oldAttemptCannotOverwriteNewAttempt() {
+        QingjianDownloadState.idle()
+        QingjianDownloadState.start("zhiyi-flash", 100, attempt = 2)
+        QingjianDownloadState.finish("zhiyi-flash", QingjianDownloadStatus.CANCELLED, attempt = 1)
+        assertEquals(QingjianDownloadStatus.RUNNING, QingjianDownloadState.state.value.status)
+        QingjianDownloadState.progress("zhiyi-flash", 10, 100, attempt = 1)
+        assertEquals(0L, QingjianDownloadState.state.value.downloaded)
+        QingjianDownloadState.finish("zhiyi-flash", QingjianDownloadStatus.SUCCEEDED, attempt = 2)
+        assertEquals(QingjianDownloadStatus.SUCCEEDED, QingjianDownloadState.state.value.status)
+        QingjianDownloadState.idle()
+    }
 }

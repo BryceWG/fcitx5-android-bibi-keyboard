@@ -44,6 +44,7 @@ import org.fcitx.fcitx5.android.qingjian.QingjianSettingsStore
 import org.fcitx.fcitx5.android.qingjian.loadQingjianCatalog
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.utils.addCategory
+import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.toast
 import java.io.File
@@ -77,10 +78,15 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     private val restartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val restartRunnable = Runnable {
         restartScope.launch {
-            try {
-                FcitxDaemon.restartFcitx()
+            val restarted = try {
+                FcitxDaemon.restartFcitxBlocking()
             } catch (_: Exception) {
-                // fcitx is restarted again on the next settings change.
+                false
+            }
+            if (!restarted) {
+                Handler(Looper.getMainLooper()).post {
+                    appContext.toast(R.string.qingjian_restart_failed)
+                }
             }
         }
     }
@@ -431,10 +437,16 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                         R.string.qingjian_models_failed,
                         snapshot.error ?: getString(R.string.qingjian_download_unknown_error),
                     )
-                selected?.id == model.id -> getString(R.string.qingjian_models_selected)
+                snapshot.status == QingjianDownloadStatus.CANCELLED && snapshot.modelId == model.id ->
+                    getString(R.string.qingjian_download_cancelled)
+                selected?.id == model.id -> getString(
+                    if (QingjianModelStore.isInstalled(userDir, model)) R.string.qingjian_models_selected
+                    else R.string.qingjian_models_selected_missing
+                )
                 QingjianModelStore.isInstalled(userDir, model) -> getString(R.string.qingjian_models_installed)
                 else -> getString(
                     R.string.qingjian_models_download,
+                    model.summary,
                     Formatter.formatShortFileSize(requireContext(), model.bytes),
                 )
             }
@@ -453,14 +465,15 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                 val model = catalog.firstOrNull { it.id == selected.id }
                 val name = model?.title ?: selected.id
                 val installed = model != null && QingjianModelStore.isInstalled(userDir, model)
-                getString(
-                    R.string.qingjian_model_status_summary,
-                    name,
-                    getString(
-                        if (installed) R.string.qingjian_model_status_installed
-                        else R.string.qingjian_model_status_missing
-                    ),
-                )
+                val runtime = QingjianModelStore.readRuntimeStatus(userDir, selected)
+                val state = when {
+                    !installed -> R.string.qingjian_model_status_missing
+                    runtime != null && (runtime.sentence_loaded || runtime.choice_loaded) ->
+                        R.string.qingjian_model_status_loaded
+                    runtime != null -> R.string.qingjian_model_status_loading
+                    else -> R.string.qingjian_model_status_not_loaded
+                }
+                getString(R.string.qingjian_model_status_summary, name, getString(state))
             }
         }
     }

@@ -41,6 +41,10 @@ class QingjianModelStoreTest {
         File(dir, "partial.qjm.part").writeText("x")
         assertFalse(QingjianModelStore.isInstalled(user, tongbian))
         File(dir, "hanzhang-tongbian-small.qjm").writeText("x")
+        assertFalse(QingjianModelStore.isInstalled(user, tongbian))
+        File(dir, "hanzhang-tongbian-small.qjm").writeBytes(
+            "QINGJIAN".toByteArray() + ByteArray(1024 * 1024)
+        )
         assertTrue(QingjianModelStore.isInstalled(user, tongbian))
 
         val zhiyiDir = QingjianModelStore.modelDir(user, zhiyi.id)
@@ -129,5 +133,26 @@ class QingjianModelStoreTest {
         assertFalse(dir.exists())
         assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.old").exists())
         assertFalse(File(QingjianModelStore.modelsDir(user), ".${model.id}.download").exists())
+    }
+
+    @Test
+    fun runtimeStatusOnlyMatchesFreshSelectedModel() {
+        val user = tempUser()
+        val selection = QingjianSelectedModel(kind = "zhiyi", id = "zhiyi-feather", tier = "saver")
+        File(user, "model-status.json").writeText(
+            """{"version":1,"enabled":true,"name":"zhiyi","zhiyi_model":"zhiyi-feather","zhiyi_tier":"saver","sentence_loaded":false,"generative":false,"choice_loaded":true,"updated_at":1000}"""
+        )
+        assertEquals(true, QingjianModelStore.readRuntimeStatus(user, selection, nowSeconds = 1005)?.choice_loaded)
+        assertNull(QingjianModelStore.readRuntimeStatus(user, selection, nowSeconds = 2000))
+        assertNull(
+            QingjianModelStore.readRuntimeStatus(
+                user,
+                selection.copy(id = "zhiyi-flash"),
+                nowSeconds = 1005,
+            )
+        )
+        assertNull(QingjianModelStore.readRuntimeStatus(user, null, nowSeconds = 1005))
+        File(user, "model-status.json").writeText("not-json")
+        assertNull(QingjianModelStore.readRuntimeStatus(user, selection, nowSeconds = 1005))
     }
 }

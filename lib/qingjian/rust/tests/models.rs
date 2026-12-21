@@ -69,19 +69,53 @@ fn smoke(model: LocalModelConfig, tag: &str) {
             }
         }))
         .expect("capabilities");
-    bridge.request(key("n", 0x4e)).expect("n");
-    bridge.request(key("i", 0x49)).expect("i");
-    thread::sleep(Duration::from_secs(3));
-    let update = bridge
-        .request(json!({"Poll": {"session": 1}}))
-        .unwrap_or_else(|| panic!("no poll response for {tag}"));
+    let mut status = Value::Null;
+    for _ in 0..240 {
+        thread::sleep(Duration::from_millis(50));
+        bridge.tick();
+        status = bridge.model_status();
+        if status["sentence_loaded"] == true || status["choice_loaded"] == true {
+            break;
+        }
+    }
+    assert!(
+        status["sentence_loaded"] == true || status["choice_loaded"] == true,
+        "{tag}: model did not load: {status}"
+    );
+    if tag == "zhiyi-feather" {
+        assert_eq!(status["choice_loaded"], true, "{tag}: {status}");
+    } else {
+        assert_eq!(status["sentence_loaded"], true, "{tag}: {status}");
+        assert_eq!(status["generative"], true, "{tag}: {status}");
+    }
+    for ch in "jintian".chars() {
+        bridge
+            .request(key(&ch.to_string(), ch.to_ascii_uppercase() as u32))
+            .expect("key");
+    }
+    let mut marker = false;
+    let mut update = Value::Null;
+    for _ in 0..400 {
+        thread::sleep(Duration::from_millis(50));
+        update = bridge
+            .request(json!({"Poll": {"session": 1}}))
+            .unwrap_or_else(|| panic!("no poll response for {tag}"));
+        if update["Update"]["frame"]["model_rescored"] == true {
+            marker = true;
+            break;
+        }
+    }
     assert!(
         update["Update"]["frame"]["candidates"]["items"]
             .as_array()
             .is_some_and(|items| !items.is_empty()),
         "{tag}: no candidates after model load: {update}"
     );
-    eprintln!("{tag}: model path attached; frame has candidates");
+    assert!(marker, "{tag}: model never marked model_rescored: {update}");
+    eprintln!(
+        "{tag}: model loaded, model_rescored reached; first candidate={}",
+        update["Update"]["frame"]["candidates"]["items"][0]
+    );
 }
 
 #[test]

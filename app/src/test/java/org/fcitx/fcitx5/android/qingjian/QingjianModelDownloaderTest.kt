@@ -155,4 +155,55 @@ class QingjianModelDownloaderTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun disconnectCancelIsNotReportedAsFailure() {
+        val payload = archive()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/tag/part1") { exchange ->
+            exchange.sendResponseHeaders(200, payload.size.toLong())
+            exchange.responseBody.use { body ->
+                val first = minOf(64, maxOf(0, payload.size - 1))
+                body.write(payload, 0, first)
+                body.flush()
+                Thread.sleep(5_000)
+            }
+        }
+        server.start()
+        try {
+            val user = Files.createTempDirectory("qj-download-disconnect").toFile()
+            val model = QingjianModel(
+                id = "zhiyi-disconnect",
+                tag = "tag",
+                kind = "zhiyi",
+                tier = "saver",
+                title = "测试",
+                summary = "s",
+                bytes = payload.size.toLong(),
+                sha256 = sha256(payload),
+                parts = listOf(QingjianModelPart("part1", payload.size.toLong(), sha256(payload))),
+            )
+            val control = QingjianDownloadControl()
+            val canceller = Thread {
+                Thread.sleep(200)
+                control.cancel()
+            }
+            canceller.start()
+            try {
+                assertThrows(CancellationException::class.java) {
+                    QingjianModelDownloader(user, listOf("http://127.0.0.1:${server.address.port}"))
+                        .install(model, cancelled = { control.isCancelled }, control = control) { _, _ -> }
+                }
+            } finally {
+                canceller.join()
+            }
+            assertTrue(control.isCancelled)
+            assertFalse(QingjianModelStore.isInstalled(user, model))
+            val leftovers = QingjianModelStore.modelsDir(user).listFiles()
+                ?.filter { it.name.startsWith(".${model.id}.") } ?: emptyList()
+            assertTrue("work directories left behind: $leftovers", leftovers.isEmpty())
+        } finally {
+            server.stop(0)
+        }
+    }
 }

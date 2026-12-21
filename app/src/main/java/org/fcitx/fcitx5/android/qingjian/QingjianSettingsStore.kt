@@ -47,14 +47,19 @@ object QingjianSettingsStore {
         }
     }
 
+    @Synchronized
     fun write(userDir: File, settings: QingjianSettings) {
         userDir.mkdirs()
         val target = file(userDir)
-        val temporary = File(userDir, "settings.json.part")
-        temporary.writeText(json.encodeToString(settings.normalized()))
-        if (!temporary.renameTo(target)) {
-            temporary.copyTo(target, overwrite = true)
-            temporary.delete()
+        val temporary = File(userDir, "settings.json.${System.nanoTime()}.part")
+        try {
+            temporary.writeText(json.encodeToString(settings.normalized()))
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
         }
     }
 

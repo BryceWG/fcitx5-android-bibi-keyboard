@@ -23,8 +23,6 @@ public:
     /// Advance model loading / rescoring / learning timers.
     void tick();
     bool connected() const { return handle_ != nullptr; }
-    /// Kept for the Linux plugin's watcher API; an in-process bridge has no socket descriptor.
-    int fd() const { return -1; }
     void close();
 
 private:
