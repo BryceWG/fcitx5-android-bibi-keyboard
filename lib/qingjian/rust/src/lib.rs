@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! In-process bridge between the fcitx5 Android addon and qingjian's Linux router.
 //!
 //! The wire format deliberately matches the Linux fcitx5 plugin's JSON messages. That keeps the
@@ -168,7 +169,11 @@ impl Bridge {
         } else if let Some(body) = request.get("LinuxHello") {
             self.hello(body)
         } else if let Some(body) = request.get("LinuxEvent") {
-            self.linux_event(body)
+            let local = body.get("session").and_then(Value::as_u64).unwrap_or(0);
+            match self.linux_event(body) {
+                Some(response) => Some(response),
+                None => Some(json!({"Ignored": {"session": local}})),
+            }
         } else if request.get("Poll").is_some() {
             let local = request.get("Poll")?.get("session")?.as_u64()?;
             let session = self.sessions.get(&local)?;
@@ -260,7 +265,8 @@ pub extern "C" fn qingjian_bridge_new(config: *const c_char) -> *mut QjHandle {
 }
 
 /// Send one JSON request. The returned string is owned by the caller and must be released with
-/// [`qingjian_bridge_free_string`]. A null/`"null"` return means "no response".
+/// [`qingjian_bridge_free_string`]. A null pointer means malformed input or an internal error;
+/// the JSON string `"null"` is a valid "no response" (display acknowledgements, close session).
 #[unsafe(no_mangle)]
 pub extern "C" fn qingjian_bridge_request(
     handle: *mut QjHandle,

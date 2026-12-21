@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::PathBuf;
 
 use qingjian_bridge::Bridge;
@@ -114,4 +115,19 @@ fn xiaohe_shuangpin_keys_produce_expected_syllables() {
         items[0]["text"], "你好",
         "xiaohe nihc should become ni'hao: {response}"
     );
+}
+
+#[test]
+fn unknown_session_event_is_ignored() {
+    let (mut bridge, _dir) = opened();
+    let response = bridge
+        .request(json!({"LinuxEvent": {"session": 99, "event": {"Focus": {"focused": true}}}}))
+        .unwrap();
+    assert_eq!(response["Ignored"]["session"], 99);
+}
+
+#[test]
+fn bridge_can_cross_threads() {
+    fn assert_send<T: Send>() {}
+    assert_send::<Bridge>();
 }
