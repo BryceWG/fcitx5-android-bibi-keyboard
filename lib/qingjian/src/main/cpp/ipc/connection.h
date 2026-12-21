@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! In-process JSON transport to the vendored qingjian router.
 #pragma once
 #include <nlohmann/json.hpp>
-#include <atomic>
-#include <chrono>
+#include <future>
 #include <string>
 
 struct QjHandle;
@@ -11,15 +11,17 @@ namespace qingjian {
 class Connection {
 public:
     Connection() = default;
-    /// Accepted for the ported async helper; the Android addon does not use it.
-    explicit Connection(std::chrono::milliseconds,
-                        const std::atomic<bool> * = nullptr) {}
     Connection(const Connection &) = delete;
     Connection &operator=(const Connection &) = delete;
     ~Connection();
 
+    /// Start loading the Rust engine off the event thread so the first key does not assemble
+    /// the dictionary and language model synchronously.
+    void preload();
     bool open();
     bool send(const nlohmann::json &message, nlohmann::json *response = nullptr);
+    /// Advance model loading / rescoring / learning timers.
+    void tick();
     bool connected() const { return handle_ != nullptr; }
     /// Kept for the Linux plugin's watcher API; an in-process bridge has no socket descriptor.
     int fd() const { return -1; }
@@ -27,6 +29,8 @@ public:
 
 private:
     std::string config() const;
+    QjHandle *build();
     QjHandle *handle_ = nullptr;
+    std::future<QjHandle *> preloaded_;
 };
 }

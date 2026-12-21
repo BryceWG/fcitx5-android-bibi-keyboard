@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 设置程序与插件共享安装前缀；系统多架构 lib 目录同样向上查找 bin。
 #include "command.h"
 #include <dlfcn.h>

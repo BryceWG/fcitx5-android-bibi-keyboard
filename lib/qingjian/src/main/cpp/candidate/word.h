@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 候选正文与第一条译词；选词仍回 Server 调 Engine::commit。
 #pragma once
 #include <fcitx/candidatelist.h>

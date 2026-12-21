@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 插件唯一连接、观察器与安全上下文登记；析构通知延迟到下一事务。
 #pragma once
 #include "connection.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Calls the vendored qingjian router directly. Input stays in this process; no socket, no server
 //! daemon, and no Android-specific code in the engine.
 #include "connection.h"
@@ -17,7 +18,16 @@ std::string env(const char *name, const char *fallback = "") {
 }
 
 namespace qingjian {
-Connection::~Connection() { close(); }
+Connection::~Connection() {
+    if (preloaded_.valid()) {
+        try {
+            if (auto *handle = preloaded_.get()) qingjian_bridge_destroy(handle);
+        } catch (const std::exception &error) {
+            FCITX_WARN() << "Qingjian bridge preload error: " << error.what();
+        }
+    }
+    close();
+}
 
 std::string Connection::config() const {
     namespace fs = std::filesystem;
@@ -87,19 +97,36 @@ std::string Connection::config() const {
     return value.dump();
 }
 
+void Connection::preload() {
+    if (handle_ || preloaded_.valid()) return;
+    preloaded_ = std::async(std::launch::async, [this] { return build(); });
+}
+
+QjHandle *Connection::build() {
+    try {
+        const auto value = config();
+        auto *handle = qingjian_bridge_new(value.c_str());
+        if (!handle) FCITX_WARN() << "Qingjian bridge failed to start; config=" << value;
+        return handle;
+    } catch (const std::exception &error) {
+        FCITX_WARN() << "Qingjian bridge configuration error: " << error.what();
+        return nullptr;
+    }
+}
+
 bool Connection::open() {
     if (handle_) return true;
     try {
-        const auto value = config();
-        handle_ = qingjian_bridge_new(value.c_str());
-        if (!handle_) {
-            FCITX_WARN() << "Qingjian bridge failed to start; config=" << value;
-            return false;
+        if (preloaded_.valid()) {
+            handle_ = preloaded_.get();
+        } else {
+            handle_ = build();
         }
+        if (!handle_) return false;
         FCITX_INFO() << "Qingjian in-process bridge started";
         return true;
     } catch (const std::exception &error) {
-        FCITX_WARN() << "Qingjian bridge configuration error: " << error.what();
+        FCITX_WARN() << "Qingjian bridge open error: " << error.what();
         return false;
     }
 }
@@ -119,6 +146,10 @@ bool Connection::send(const nlohmann::json &message, nlohmann::json *response) {
     }
     qingjian_bridge_free_string(reply);
     return ok;
+}
+
+void Connection::tick() {
+    if (handle_) qingjian_bridge_tick(handle_);
 }
 
 void Connection::close() {

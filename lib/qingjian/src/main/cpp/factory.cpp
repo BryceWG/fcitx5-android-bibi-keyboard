@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 青简 addon 工厂。
 #include "qingjian.h"
 namespace fcitx {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 当前页使用 CommonCandidateList；UI 翻页按钮回 Server 获取下一页。
 #pragma once
 #include <fcitx/candidatelist.h>

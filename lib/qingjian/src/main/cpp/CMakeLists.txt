@@ -73,9 +73,6 @@ add_library(qingjian MODULE
     factory.cpp
     qingjian.cpp
     ipc/connection.cpp
-    ipc/async.cpp
-    key/queue.cpp
-    key/native.cpp
     key/mapping.cpp
     settings/command.cpp
 )

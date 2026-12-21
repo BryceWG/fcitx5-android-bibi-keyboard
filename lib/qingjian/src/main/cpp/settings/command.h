@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 按插件安装位置查找配套设置程序，避免依赖桌面会话的 PATH。
 #pragma once
 #include <filesystem>

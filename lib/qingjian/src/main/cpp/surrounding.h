@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 从 Fcitx 提供的 Unicode 字符位置截取光标两侧文字，跳过选区。
 #pragma once
 #include <nlohmann/json.hpp>

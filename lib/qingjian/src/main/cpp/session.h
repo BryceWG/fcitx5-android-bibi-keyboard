@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Fcitx 上下文只保存会话身份与展示事实，输入状态保存在 Server。
 #pragma once
 #include "ipc/shared.h"

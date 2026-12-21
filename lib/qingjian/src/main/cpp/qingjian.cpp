@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 默认候选面板；异步排队按键，连接失效时不重放未确认请求。
 #include "qingjian.h"
 #include "candidate/list.h"
@@ -24,6 +25,9 @@ namespace {
 constexpr uint64_t POLL_INTERVAL_US = 80000;
 /// 定时器精度：sd-event 把 0 当缺省的 250 ms，允许晚到四分之一秒，轮询就没了节拍。
 constexpr uint64_t POLL_ACCURACY_US = 1000;
+/// Idle timer for model loading / rescoring / learning flush.
+constexpr uint64_t TICK_INTERVAL_US = 1000000;
+constexpr uint64_t TICK_ACCURACY_US = 100000;
 std::string contextIdentity(const InputContext *context) {
     std::ostringstream out;
     out << std::hex << std::setfill('0');
@@ -50,7 +54,6 @@ QingjianEngine::QingjianEngine(AddonManager *manager)
     FCITX_INFO() << "Qingjian diagnostic logging enabled (input contents excluded)";
     shared_->deferred = instance_->eventLoop().addDeferEvent([this](EventSource *event) {
         event->setEnabled(false);
-        if (async_) { pump(); return true; }
         if (shared_->connection.connected() && !shared_->flush()) disconnectAll("deferred-close");
         return true;
     });
@@ -68,11 +71,19 @@ QingjianEngine::QingjianEngine(AddonManager *manager)
         return true;
     });
     osdDefer_->setEnabled(false);
+    ticker_ = instance_->eventLoop().addTimeEvent(CLOCK_MONOTONIC, now(CLOCK_MONOTONIC) + TICK_INTERVAL_US,
+        TICK_ACCURACY_US, [this](EventSourceTime *source, uint64_t) {
+            if (shared_->connection.connected()) shared_->connection.tick();
+            source->setNextInterval(TICK_INTERVAL_US);
+            source->setOneShot();
+            return true;
+        });
+    shared_->connection.preload();
     instance_->inputContextManager().registerProperty("qingjian-session", &sessions_);
     capabilityWatcher_ = instance_->watchEvent(EventType::InputContextCapabilityChanged, EventWatcherPhase::PreInputMethod, [this](Event &event) {
         auto *context = static_cast<InputContextEvent &>(event).inputContext();
         ++context->propertyFor(&sessions_)->lifecycle;
-        if (context->propertyFor(&sessions_)->opened || async_) syncPrivacy(context);
+        if (context->propertyFor(&sessions_)->opened) syncPrivacy(context);
     });
     focusWatcher_ = instance_->watchEvent(EventType::InputContextFocusOut, EventWatcherPhase::PreInputMethod, [this](Event &event) {
         auto *context = static_cast<InputContextEvent &>(event).inputContext();
@@ -81,7 +92,7 @@ QingjianEngine::QingjianEngine(AddonManager *manager)
         ++session->lifecycle;
         session->focused = false;
         session->selectionText.clear();
-        if (session->opened || async_) exchange(context, {{"Focus", {{"focused", false}}}}, false);
+        if (session->opened) exchange(context, {{"Focus", {{"focused", false}}}}, false);
     });
     keyboardWatcher_ = instance_->watchEvent(EventType::VirtualKeyboardVisibilityChanged, EventWatcherPhase::PostInputMethod, [this](Event &) {
         if (!instance_->userInterfaceManager().isVirtualKeyboardVisible()) return;
@@ -98,8 +109,7 @@ QingjianEngine::QingjianEngine(AddonManager *manager)
 }
 QingjianEngine::~QingjianEngine() {
     *alive_ = false;
-    async_.reset();
-    pending_.clear();
+    ticker_.reset();
     poller_.reset(); polled_.unwatch();
     capabilityWatcher_.reset(); focusWatcher_.reset(); keyboardWatcher_.reset();
     shared_->watcher.reset(); shared_->deferred.reset(); shared_->connection.close();
@@ -139,12 +149,6 @@ void QingjianEngine::disconnectAll(const char *reason) {
     if (shared_->clearing) return;
     FCITX_WARN() << "Qingjian connection lost: reason=" << reason << " generation=" << shared_->generation;
     shared_->clearing = true;
-    if (async_) {
-        ++shared_->generation;
-        async_->cancel();
-        pending_.clear();
-        reconnect_ = true;
-    }
     shared_->watcher.reset();
     shared_->connection.close();
     stopPolling();
@@ -223,13 +227,6 @@ bool QingjianEngine::syncPrivacy(InputContext *context) {
     const auto caps = context->capabilityFlags();
     nlohmann::json facts = {{"sensitive", caps.test(CapabilityFlag::Sensitive)},
         {"password", caps.test(CapabilityFlag::Password)}, {"disabled", caps.test(CapabilityFlag::Disable)}};
-    if (async_) {
-        if (session->capabilities != facts) {
-            queueEvent(context, {{"Capabilities", facts}}, false);
-            clear(context);
-        }
-        return !caps.test(CapabilityFlag::Password) && !caps.test(CapabilityFlag::Disable);
-    }
     if (session->capabilities != facts) {
         logLifecycle(context, "capability-change");
         const auto watched = context->watch();
@@ -254,7 +251,6 @@ bool QingjianEngine::syncPrivacy(InputContext *context) {
 }
 bool QingjianEngine::exchange(InputContext *context, const nlohmann::json &event, bool display,
                               const nlohmann::json *received) {
-    if (async_ && !received) { queueEvent(context, event, display); return true; }
     auto *session = context->propertyFor(&sessions_);
     const auto watched = context->watch();
     const auto generation = session->generation;
@@ -287,10 +283,6 @@ bool QingjianEngine::exchange(InputContext *context, const nlohmann::json &event
                 session->selectionAnchor = nearby.anchor();
             }
             session->selectionText = selected;
-            if (async_) {
-                queueEvent(context, {{"Selection", {{"request", request.at("request")}, {"text", selected}}}}, true, true);
-                return true;
-            }
             reason = "selection-exchange";
             if (!shared_->connection.send({{"LinuxEvent", {{"session", session->id}, {"event", {{"Selection", {
                 {"request", request.at("request")}, {"text", selected}}}}}}}}, &response))
@@ -351,7 +343,7 @@ void QingjianEngine::reset(const InputMethodEntry &, InputContextEvent &event) {
     logLifecycle(context, "reset");
     const auto watched = context->watch();
     ++context->propertyFor(&sessions_)->lifecycle;
-    if (context->propertyFor(&sessions_)->opened || async_) exchange(context, "Reset", false);
+    if (context->propertyFor(&sessions_)->opened) exchange(context, "Reset", false);
     if (!watched.get()) return;
     context->propertyFor(&sessions_)->clientPreedit = false;
     clear(context);
@@ -366,11 +358,11 @@ void QingjianEngine::deactivate(const InputMethodEntry &, InputContextEvent &eve
         : switched && switched->reason() == InputMethodSwitchedReason::CapabilityChanged
             ? "deactivate-capability" : "deactivate-switch");
     // 转发框架提前发出的切换原因；能力此刻可能仍是旧值。
-    if (session->opened || async_) {
+    if (session->opened) {
         bool clientPreedit = session->clientPreedit;
         syncPrivacy(context);
         if (!watched.get()) return;
-        if (session->opened || async_) exchange(context, {{"Deactivate", {
+        if (session->opened) exchange(context, {{"Deactivate", {
             {"focus_out", event.type() == EventType::InputContextFocusOut}, {"client_preedit", clientPreedit},
             {"capability_changed", switched && switched->reason() == InputMethodSwitchedReason::CapabilityChanged}}}}, false);
     }
@@ -395,7 +387,6 @@ bool QingjianEngine::process(InputContext *context, const Key &key, bool release
         if (context->propertyFor(&sessions_)->opened) syncPrivacy(context);
         return false;
     }
-    if (async_) { queueKey(context, key, release, 0); return true; }
     if (!connect(context) || !watched.get() || !syncPrivacy(context) || !watched.get()) return false;
     nlohmann::json nearby = nullptr;
     if (!release && !context->capabilityFlags().test(CapabilityFlag::Sensitive)) {
@@ -405,6 +396,10 @@ bool QingjianEngine::process(InputContext *context, const Key &key, bool release
     return exchange(context, {{"Key", {{"event", qingjian::mapKey(key)}, {"release", release},
         {"surrounding", nearby}, {"selection_supported", true}}}});
 }
+bool QingjianEngine::notice(InputContext *, const nlohmann::json &message) {
+    return shared_->connection.send(message);
+}
+
 void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) {
     auto *session = context->propertyFor(&sessions_);
     const auto identity = session->displayIdentity;
@@ -512,14 +507,6 @@ void QingjianEngine::poll(const nlohmann::json *received) {
     auto *context = polled_.get();
     if (!context || shared_->clearing || !context->hasFocus() || !context->propertyFor(&sessions_)->opened) { stopPolling(); return; }
     auto *session = context->propertyFor(&sessions_);
-    if (async_ && !received) {
-        if (busy_ || !pending_.empty()) return;
-        qingjian::PendingEvent job{context->watch(), session->lifecycle, shared_->generation,
-            nullptr, std::nullopt, false, 0, context->hasFocus()};
-        job.poll = true;
-        enqueue(std::move(job));
-        return;
-    }
     const char *reason = "poll-exchange";
     try {
         nlohmann::json response;

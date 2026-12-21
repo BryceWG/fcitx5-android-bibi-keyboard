@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! C ABI exported by the Rust qingjian bridge (libqingjian_bridge.a).
 #pragma once
 #ifdef __cplusplus

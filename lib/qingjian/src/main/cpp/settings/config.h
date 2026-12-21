@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! 让 Fcitx5 配置工具直接启动青简设置，不重复实现配置界面。
 #pragma once
 #include "command.h"
