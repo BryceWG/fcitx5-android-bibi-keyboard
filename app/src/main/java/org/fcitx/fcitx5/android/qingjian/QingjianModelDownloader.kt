@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.nio.file.Files
 
 /**
  * Downloads a catalog model, verifies every part and the joined archive, then extracts it into
@@ -27,9 +28,10 @@ class QingjianModelDownloader(
     ) {
         if (QingjianModelStore.isInstalled(userDir, model)) return
         checkCancelled(cancelled)
-        val work = File(QingjianModelStore.modelsDir(userDir), ".${model.id}.download")
-        work.deleteRecursively()
-        work.mkdirs()
+        val models = QingjianModelStore.modelsDir(userDir)
+        models.mkdirs()
+        // Unique per attempt: a cancelled attempt must never delete the retry's work directory.
+        val work = Files.createTempDirectory(models.toPath(), ".${model.id}.").toFile()
         try {
             val archive = File(work, "archive.tar.gz")
             var downloaded = 0L
@@ -41,11 +43,13 @@ class QingjianModelDownloader(
                 downloaded += count
                 checkCancelled(cancelled)
             }
+            checkCancelled(cancelled)
             val archiveHash = sha256(archive)
             require(archiveHash == model.sha256) { "archive checksum mismatch for ${model.id}" }
             checkCancelled(cancelled)
             val extracted = File(work, "extract")
             archive.inputStream().use { QingjianTarGz.extract(it, extracted) }
+            checkCancelled(cancelled)
             require(QingjianModelStore.hasRequiredFiles(model, extracted)) {
                 "model files missing after extracting ${model.id}"
             }
@@ -89,6 +93,7 @@ class QingjianModelDownloader(
                 download(url, partFile, cancelled, control) { read ->
                     onProgress(alreadyDownloaded + read, total)
                 }
+                require(partFile.length() == part.bytes) { "part size mismatch for ${part.name}" }
                 if (sha256(partFile) != part.sha256) {
                     throw IllegalStateException("part checksum mismatch for ${part.name}")
                 }
@@ -102,8 +107,11 @@ class QingjianModelDownloader(
                 partFile.delete()
                 throw error
             } catch (error: Exception) {
-                lastError = error
                 partFile.delete()
+                if (cancelled() || control?.isCancelled == true) {
+                    throw CancellationException("model download cancelled")
+                }
+                lastError = error
             }
         }
         throw lastError ?: IllegalStateException("cannot download ${part.name}")
@@ -132,7 +140,15 @@ class QingjianModelDownloader(
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         checkCancelled(cancelled)
+                        if (control?.isCancelled == true) {
+                            throw CancellationException("model download cancelled")
+                        }
                         val count = input.read(buffer)
+                        // disconnect() often makes the blocked read return EOF instead of throwing;
+                        // an EOF after cancellation is a cancel, not a complete part.
+                        if (cancelled() || control?.isCancelled == true) {
+                            throw CancellationException("model download cancelled")
+                        }
                         if (count < 0) break
                         if (count > 0) {
                             output.write(buffer, 0, count)

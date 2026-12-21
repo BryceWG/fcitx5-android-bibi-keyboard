@@ -94,6 +94,20 @@ fn pinyin_candidates_are_rendered_and_first_candidate_commits() {
 }
 
 #[test]
+fn writes_runtime_model_status_file() {
+    let (mut bridge, dir) = opened();
+    let path = dir.path().join("model-status.json");
+    let status: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(status["enabled"], false);
+    assert_eq!(status["sentence_loaded"], false);
+    assert_eq!(status["choice_loaded"], false);
+    assert!(status["updated_at"].as_u64().unwrap() > 0);
+    bridge.tick();
+    let again: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(again["enabled"], false);
+}
+
+#[test]
 fn focus_out_commits_raw_pinyin_and_resets_frame() {
     let (mut bridge, _dir) = opened();
     bridge.request(key("n", 0x4e)).unwrap();

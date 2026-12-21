@@ -525,6 +525,7 @@ impl Engine {
         };
         let key = compose_key(&context, patterns);
         if let Some(table) = choice.table(&key) {
+            self.last_model_used.set(true);
             return table;
         }
         let mut wanted = choice.compose_wanted.borrow_mut();

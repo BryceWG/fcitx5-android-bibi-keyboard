@@ -73,6 +73,7 @@ jobs:
             --tests "*BibiRecognitionServiceResolverTest*" \
             --tests "*StringEscapeTest*" \
             --tests "*Qingjian*Test*" \
+            --tests "*AndroidFrontendExportsTest*" \
             --no-daemon --console=plain
 
       - name: Upload unit test reports

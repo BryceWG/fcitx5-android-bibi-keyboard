@@ -112,8 +112,10 @@ fn sentence_uses_the_char_table_once_it_arrives() {
     }
     // 按键时字分布还没算：照词频；算好后 再 压过词频高的 在
     assert_eq!(first_texts(&engine)[0], "在见");
+    assert!(!engine.last_model_used());
     settle(&mut engine);
     assert_eq!(first_texts(&engine)[0], "再见");
+    assert!(engine.last_model_used(), "char_table participation must be marked");
 }
 
 #[test]

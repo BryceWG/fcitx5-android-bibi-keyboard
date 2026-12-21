@@ -28,6 +28,20 @@ data class QingjianSelectedModel(
     val tier: String?,
 )
 
+/** Runtime state written by the Rust bridge at <user>/model-status.json. */
+@Serializable
+data class QingjianRuntimeStatus(
+    val version: Int = 1,
+    val enabled: Boolean = false,
+    val name: String = "",
+    val zhiyi_model: String = "zhiyi",
+    val zhiyi_tier: String = "balanced",
+    val sentence_loaded: Boolean = false,
+    val generative: Boolean = false,
+    val choice_loaded: Boolean = false,
+    val updated_at: Long = 0,
+)
+
 object QingjianModelStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -43,7 +57,9 @@ object QingjianModelStore {
     fun deleteModel(userDir: File, model: QingjianModel) {
         modelDir(userDir, model.id).deleteRecursively()
         File(modelsDir(userDir), ".${model.id}.old").deleteRecursively()
-        File(modelsDir(userDir), ".${model.id}.download").deleteRecursively()
+        modelsDir(userDir).listFiles()?.filter { it.name.startsWith(".${model.id}.") }?.forEach {
+            it.deleteRecursively()
+        }
     }
 
     fun isInstalled(userDir: File, model: QingjianModel): Boolean =
@@ -51,11 +67,27 @@ object QingjianModelStore {
 
     /** Checks a model directory before it is swapped into the live `models/<id>` path. */
     fun hasRequiredFiles(model: QingjianModel, dir: File): Boolean = when (model.kind) {
-        "tongbian" -> dir.listFiles()?.any { it.isFile && it.extension == "qjm" } == true
+        "tongbian" -> dir.listFiles()?.any { isValidQjm(it) } == true
         "zhiyi" -> listOf("model.safetensors", "config.json", "tokenizer.json", "unified_vocab.json")
-            .all { File(dir, it).isFile }
+            .all { File(dir, it).isFile && File(dir, it).length() > 0 }
         else -> false
     }
+
+    /** The .qjm container starts with QINGJIAN; reject truncated/placeholder files. */
+    private fun isValidQjm(file: File): Boolean {
+        if (!file.isFile || file.extension != "qjm" || file.length() < QJM_MIN_BYTES) return false
+        return try {
+            file.inputStream().use { input ->
+                val magic = ByteArray(8)
+                input.read(magic) == 8 && magic.contentEquals(QJM_MAGIC)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private val QJM_MAGIC = "QINGJIAN".toByteArray(Charsets.US_ASCII)
+    private const val QJM_MIN_BYTES = 1L * 1024 * 1024
 
     fun readScheme(userDir: File): String {
         val file = File(userDir, "model.json")
@@ -78,6 +110,7 @@ object QingjianModelStore {
         }
     }
 
+    @Synchronized
     fun writeContextMemorySeconds(userDir: File, seconds: Long) {
         val current = readRawSelection(userDir)
         writeJson(userDir, json.encodeToString(current.copy(context_memory_seconds = seconds.coerceAtLeast(0))))
@@ -93,11 +126,13 @@ object QingjianModelStore {
         }
     }
 
+    @Synchronized
     fun writeScheme(userDir: File, scheme: String) {
         val current = readRawSelection(userDir)
         writeJson(userDir, json.encodeToString(current.copy(scheme = scheme)))
     }
 
+    @Synchronized
     fun writeSelection(userDir: File, model: QingjianModel?) {
         val scheme = readScheme(userDir)
         val contextMemory = readContextMemorySeconds(userDir)
@@ -122,16 +157,65 @@ object QingjianModelStore {
         writeJson(userDir, text)
     }
 
+    /** Restore the previous selection after a cancel that raced a finished download. */
+    @Synchronized
+    fun restoreSelection(userDir: File, selected: QingjianSelectedModel?) {
+        val model = selected?.let {
+            QingjianModel(
+                id = it.id,
+                tag = "",
+                kind = it.kind,
+                tier = it.tier,
+                title = "",
+                summary = "",
+                bytes = 0,
+                sha256 = "",
+                parts = emptyList(),
+            )
+        }
+        writeSelection(userDir, model)
+    }
+
     private fun writeJson(userDir: File, text: String) {
         userDir.mkdirs()
         val target = File(userDir, "model.json")
-        val temporary = File(userDir, "model.json.part")
-        temporary.writeText(text)
-        if (!temporary.renameTo(target)) {
-            temporary.copyTo(target, overwrite = true)
-            temporary.delete()
+        val temporary = File(userDir, "model.json.${System.nanoTime()}.part")
+        try {
+            temporary.writeText(text)
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
         }
     }
+
+    /**
+     * Returns the bridge's loaded state only when it matches the selected model and is fresh.
+     * A stale file means fcitx is not running (or has not picked up the current selection yet).
+     */
+    fun readRuntimeStatus(
+        userDir: File,
+        selected: QingjianSelectedModel?,
+        nowSeconds: Long = System.currentTimeMillis() / 1000,
+    ): QingjianRuntimeStatus? {
+        if (selected == null) return null
+        val file = File(userDir, "model-status.json")
+        if (!file.isFile) return null
+        val status = try {
+            json.decodeFromString<QingjianRuntimeStatus>(file.readText())
+        } catch (_: Exception) {
+            return null
+        }
+        if (!status.enabled || status.name != selected.kind) return null
+        if (selected.kind == "zhiyi" && status.zhiyi_model != selected.id) return null
+        val age = nowSeconds - status.updated_at
+        if (age < 0 || age > STATUS_MAX_AGE_SECONDS) return null
+        return status
+    }
+
+    private const val STATUS_MAX_AGE_SECONDS = 60L
 
     fun readSelection(userDir: File): QingjianSelectedModel? {
         val file = File(userDir, "model.json")

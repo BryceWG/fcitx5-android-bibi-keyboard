@@ -105,6 +105,11 @@ pub struct Frame {
     /// Windows TSF 据此只在组句中把真正命中的纯 `Ctrl + 字母` 动态登记为保留键，避免 Electron 等应用抢走 `Ctrl + Z` 等快捷键。
     #[serde(default)]
     pub syllable_jump_mask: u32,
+
+    /// 本地模型是否参与生成了这一帧的候选（重排/选词/生成）；仅第 0 页为真。
+    /// 由平台层消费做诊断提示，不改变候选与协议语义。
+    #[serde(default)]
+    pub model_rescored: bool,
 }
 
 impl Frame {

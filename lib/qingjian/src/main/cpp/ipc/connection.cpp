@@ -27,6 +27,7 @@ Connection::~Connection() {
         } catch (const std::exception &error) {
             FCITX_WARN() << "Qingjian bridge preload error: " << error.what();
         }
+        preloaded_ = std::future<QjHandle *>();
     }
     close();
 }
@@ -174,7 +175,11 @@ bool Connection::open() {
     if (handle_) return true;
     try {
         if (preloaded_.valid()) {
-            handle_ = preloaded_.get();
+            // Move the future out before get(): the future must not keep the same raw handle
+            // for close()/destructor to destroy a second time, and a failed preload must not
+            // stay cached forever.
+            auto pending = std::move(preloaded_);
+            handle_ = pending.get();
         } else {
             handle_ = build();
         }
@@ -209,6 +214,15 @@ void Connection::tick() {
 }
 
 void Connection::close() {
+    if (preloaded_.valid()) {
+        // A preloaded bridge that was never opened still belongs to the future.
+        try {
+            if (auto *pending = preloaded_.get()) qingjian_bridge_destroy(pending);
+        } catch (const std::exception &error) {
+            FCITX_WARN() << "Qingjian bridge preload error: " << error.what();
+        }
+        preloaded_ = std::future<QjHandle *>();
+    }
     if (handle_) {
         qingjian_bridge_destroy(handle_);
         handle_ = nullptr;

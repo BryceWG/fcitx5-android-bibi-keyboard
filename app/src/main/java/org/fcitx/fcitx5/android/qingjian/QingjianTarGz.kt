@@ -8,9 +8,9 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
- * Minimal tar.gz reader for the qingjian model archives. Only regular files (and PAX/GNU long
- * names) are materialized; directories and xattr records are skipped. Files are flattened by
- * basename because qingjian expects model files directly in `downloads/models/<id>/`.
+ * Minimal tar.gz reader for the qingjian model archives. Only regular files and GNU long names
+ * are materialized; directories, PAX extension records, and xattr records are skipped. Files are
+ * flattened by basename because qingjian expects model files directly in `downloads/models/<id>/`.
  */
 object QingjianTarGz {
     private const val BLOCK = 512

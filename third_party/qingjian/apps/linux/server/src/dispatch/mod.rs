@@ -70,6 +70,9 @@ pub struct Router {
     /// 全服务帧号递增，关闭再开不会复用展示身份。
     display_revision: u64,
 
+    /// 当前组句这一轮的候选是否由本地模型参与，随 Frame.model_rescored 下发。
+    frame_model_used: bool,
+
     /// 最近一次学习落盘的时刻。
     last_flush: Instant,
 
@@ -125,6 +128,7 @@ impl Router {
             pending_selection: None,
             notice: None,
             display_revision: 0,
+            frame_model_used: false,
             last_flush: Instant::now(),
             model_dirs: ModelDirs::default(),
             applied_model: LocalModelConfig::default(),

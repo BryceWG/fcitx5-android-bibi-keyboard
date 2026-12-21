@@ -24,7 +24,7 @@
 
 本仓库是 [Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard)（BibiKeyboard 分支），基于上游 [fcitx5-android/fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)。本分支新增的本地输入引擎与模型来自青简项目：
 
-- **引擎/核心源码**：[qingjian-team/qingjian](https://github.com/qingjian-team/qingjian)，固定在提交 `e5467ebc`（0.4.2-dev），放置在 `third_party/qingjian/`。仅应用两行 `rustls` 构建补丁；不包含青简自绘 UI、键盘或其他额外输入功能。
+- **引擎/核心源码**：[qingjian-team/qingjian](https://github.com/qingjian-team/qingjian)，固定在提交 `e5467ebc`（0.4.2-dev），放置在 `third_party/qingjian/`。仅应用 `docs/qingjian/UPSTREAM.md` 记录的小补丁（`rustls` 构建补丁与只读的模型参与/状态补丁）；不包含青简自绘 UI、键盘或其他额外输入功能。
 - **Android bridge/addon**：`lib/qingjian/rust/`（封装青简 Linux Router 的 C ABI）与 `lib/qingjian/src/main/cpp/`（fcitx5 薄插件移植），均为 GPL-3.0-or-later。
 - **模型**：含章·通变与知意（`zhiyi-feather`、`zhiyi-flash`、`zhiyi-pumpkin`）由用户从 [qingjian-team/qingjian-models](https://github.com/qingjian-team/qingjian-models) 按需下载，模型权重不随 APK 分发；通变为 GPL-3.0-or-later，知意为 Apache-2.0。
 - **固定数据**：词典与语言模型由 `tools/fetch-qingjian-data.sh` 从青简 v0.4.1 Android 发布包获取，并校验固定 SHA-256。

@@ -16,6 +16,7 @@ impl Router {
         self.highlight = 0;
         self.navigated = false;
         self.sentence = None;
+        self.frame_model_used = false;
         if self.engine.composition().is_empty() {
             self.composed = None;
             self.engine.cancel_prediction();
@@ -28,6 +29,7 @@ impl Router {
             let (preedit, cursor) = marked_parts(&query);
             (items, preedit, cursor, Box::new(query))
         });
+        self.frame_model_used = built.is_some() && self.engine.last_model_used();
         self.composed = Some(match built {
             Some((items, preedit, cursor, spelling)) => {
                 let layout =
@@ -254,6 +256,7 @@ impl Router {
                 symbol_panel: false,
                 panel_text_box: false,
                 syllable_jump_mask: 0,
+                model_rescored: false,
                 differs: Vec::new(),
             },
             Some(Composed::Candidates {
@@ -313,6 +316,7 @@ impl Router {
                     symbol_panel: false,
                     panel_text_box: false,
                     syllable_jump_mask: 0,
+                    model_rescored: self.frame_model_used && page == 0,
                     differs: Vec::new(),
                 }
             }

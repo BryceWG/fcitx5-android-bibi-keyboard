@@ -7,9 +7,12 @@
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
+use std::fs;
 use std::os::raw::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::process;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use qingjian_core::ShuangpinScheme;
 use qingjian_linux_server::{
@@ -32,6 +35,10 @@ pub struct Bridge {
     router: Router,
     sessions: HashMap<u64, Session>,
     zero_initial_abbreviation: bool,
+    model: LocalModelConfig,
+    status_path: std::path::PathBuf,
+    last_status: Option<String>,
+    last_status_write: Option<Instant>,
 }
 
 impl Bridge {
@@ -109,11 +116,70 @@ impl Bridge {
             },
             &model,
         );
-        Ok(Self {
+        let model_for_status = model.clone();
+        let mut bridge = Self {
             router,
             sessions: HashMap::new(),
             zero_initial_abbreviation: general.zero_initial_abbreviation,
+            model: model_for_status,
+            status_path: user.join("model-status.json"),
+            last_status: None,
+            last_status_write: None,
+        };
+        bridge.write_model_status(true);
+        Ok(bridge)
+    }
+
+    /// Current loaded-model state; also used by the status file writer and model smoke tests.
+    pub fn model_status(&self) -> Value {
+        json!({
+            "version": 1,
+            "enabled": self.model.enabled,
+            "name": self.model.name.key(),
+            "zhiyi_model": self.model.zhiyi_model,
+            "zhiyi_tier": self.model.zhiyi_tier.key(),
+            "sentence_loaded": self.router.has_sentence_scorer(),
+            "generative": self.router.has_generative_sentence_model(),
+            "choice_loaded": self.router.has_choice_model(),
         })
+    }
+
+    /// Write a truthful runtime model state for the Android settings page. The file is rewritten
+    /// when the loaded flags change or every 5 seconds as a heartbeat; readers check updated_at.
+    fn write_model_status(&mut self, force: bool) {
+        let status = self.model_status();
+        let fingerprint = status.to_string();
+        let due = self
+            .last_status_write
+            .is_none_or(|at| at.elapsed() >= Duration::from_secs(5));
+        if !force && self.last_status.as_deref() == Some(fingerprint.as_str()) && !due {
+            return;
+        }
+        let updated = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        let mut file = status;
+        if let Some(object) = file.as_object_mut() {
+            object.insert("updated_at".to_owned(), json!(updated));
+        }
+        let Some(parent) = self.status_path.parent() else {
+            return;
+        };
+        if fs::create_dir_all(parent).is_err() {
+            return;
+        }
+        let temporary = parent.join(format!("model-status.{}.part", process::id()));
+        if fs::write(&temporary, file.to_string()).is_err() {
+            let _ = fs::remove_file(&temporary);
+            return;
+        }
+        if fs::rename(&temporary, &self.status_path).is_err() {
+            let _ = fs::remove_file(&temporary);
+            return;
+        }
+        self.last_status = Some(fingerprint);
+        self.last_status_write = Some(Instant::now());
     }
 
     fn open_session(&mut self, body: &Value) -> Option<Value> {
@@ -234,10 +300,7 @@ impl Bridge {
             // DisplayAcknowledged and any future client messages already use global session ids.
             self.router.handle_linux(request)
         };
-        let mut response = response;
-        if let Some(response) = response.as_mut() {
-            annotate_model_rescored(response, self.router.last_model_used());
-        }
+        self.write_model_status(false);
         response
     }
 
@@ -245,38 +308,7 @@ impl Bridge {
     pub fn tick(&mut self) {
         qingjian_core::parser::set_zero_initial_abbreviation(self.zero_initial_abbreviation);
         self.router.tick();
-    }
-
-    /// Whether the local model has finished loading in this bridge instance.
-    pub fn model_status(&self) -> Value {
-        json!({
-            "sentence_loaded": self.router.has_sentence_scorer(),
-            "generative": self.router.has_generative_sentence_model(),
-            "choice_loaded": self.router.has_choice_model(),
-        })
-    }
-}
-
-/// Adds the per-query model flag to every frame in a router response.
-///
-/// This is an extra field for the Android addon's visual marker (`✦`); the Linux client
-/// ignores unknown fields, so the qingjian wire protocol stays compatible.
-fn annotate_model_rescored(value: &mut Value, rescored: bool) {
-    match value {
-        Value::Object(map) => {
-            if let Some(frame) = map.get_mut("frame").and_then(Value::as_object_mut) {
-                frame.insert("model_rescored".to_owned(), Value::Bool(rescored));
-            }
-            for child in map.values_mut() {
-                annotate_model_rescored(child, rescored);
-            }
-        }
-        Value::Array(items) => {
-            for item in items {
-                annotate_model_rescored(item, rescored);
-            }
-        }
-        _ => {}
+        self.write_model_status(false);
     }
 }
 
@@ -458,19 +490,6 @@ mod tests {
         assert!(!general.zero_initial_abbreviation);
         assert!(general.full_width_punctuation);
         assert!(!general.english_full_width_punctuation);
-    }
-
-    #[test]
-    fn annotates_frames_with_the_model_flag() {
-        let mut response = json!({
-            "Update": {
-                "frame": {"candidates": {"items": []}}
-            }
-        });
-        annotate_model_rescored(&mut response, true);
-        assert_eq!(response["Update"]["frame"]["model_rescored"], true);
-        annotate_model_rescored(&mut response, false);
-        assert_eq!(response["Update"]["frame"]["model_rescored"], false);
     }
 
     #[test]

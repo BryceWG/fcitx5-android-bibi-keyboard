@@ -70,7 +70,7 @@ impl Engine {
         self.has_sentence_scorer() && self.generative
     }
 
-    /// 给平台层诊断：当前句子模型是否是直接生成整句的模型（通变 P2C）。
+    /// 当前句子模型是否是直接生成整句的模型（通变 P2C），供运行时状态诊断。
     pub fn has_generative_sentence_model(&self) -> bool {
         self.generates_sentences()
     }

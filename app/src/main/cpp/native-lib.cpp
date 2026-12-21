@@ -535,6 +535,9 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     const std::string lang_ = fcitx::stringutils::split(*locale_, ":")[0];
     const std::string config_home = fcitx::stringutils::joinPath(*extData_, "config");
     const std::string data_home = fcitx::stringutils::joinPath(*extData_, "data");
+    // Qingjian addon reads the same user directory as Kotlin's QingjianModelStore. Pass it
+    // explicitly so a cached StandardPaths instance can never diverge from the app files.
+    const std::string qingjian_user = fcitx::stringutils::joinPath(data_home, "qingjian");
     const std::string usr_share = fcitx::stringutils::joinPath(*appData_, "usr", "share");
     const std::string locale_dir = fcitx::stringutils::joinPath(usr_share, "locale");
     const std::string libime_data = fcitx::stringutils::concat(
@@ -575,6 +578,7 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     setenv("LIBIME_MODEL_DIRS", libime_data.c_str(), 1);
     // user StandardPath::Type::Data
     setenv("XDG_DATA_HOME", data_home.c_str(), 1);
+    setenv("QINGJIAN_USER_DIR", qingjian_user.c_str(), 1);
     // user StandardPath::Type::Cache
     setenv("XDG_CACHE_HOME", extCache_, 1);
     // user StandardPath::Type::Config

@@ -112,7 +112,7 @@ QingjianEngine::~QingjianEngine() {
     ticker_.reset();
     poller_.reset(); polled_.unwatch();
     capabilityWatcher_.reset(); focusWatcher_.reset(); keyboardWatcher_.reset();
-    shared_->watcher.reset(); shared_->deferred.reset(); shared_->connection.close();
+    shared_->deferred.reset(); shared_->connection.close();
     const auto contexts = shared_->contexts;
     shared_->contexts.clear();
     for (const auto &[id, watched] : contexts) {
@@ -130,6 +130,7 @@ void QingjianEngine::clear(InputContext *context) {
     auto *session = context->propertyFor(&sessions_);
     const auto revision = ++session->revision;
     session->displayIdentity = nullptr;
+    session->modelMarked = false;
     session->clientPreedit = false;
     session->selectionText.clear();
     clearPanel(context->inputPanel());
@@ -149,7 +150,6 @@ void QingjianEngine::disconnectAll(const char *reason) {
     if (shared_->clearing) return;
     FCITX_WARN() << "Qingjian connection lost: reason=" << reason << " generation=" << shared_->generation;
     shared_->clearing = true;
-    shared_->watcher.reset();
     shared_->connection.close();
     stopPolling();
     shared_->retired.clear();
@@ -161,7 +161,6 @@ void QingjianEngine::disconnectAll(const char *reason) {
             auto *session = context->propertyFor(&sessions_);
             logLifecycle(context, "disconnect");
             session->opened = false;
-            session->opening = false;
             session->focused = false;
             session->capabilities = nullptr;
             ++session->revision;
@@ -431,7 +430,9 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
     list->setLayoutHint(frame.value("layout", "horizontal") == "vertical" ? CandidateLayoutHint::Vertical : CandidateLayoutHint::Horizontal);
     nlohmann::json senses = nlohmann::json::array();
     const bool modelRescored = frame.value("model_rescored", false);
-    session->modelMarked = modelRescored;
+    bool modelMarked = false;
+    // Clear before any early return so a failed render never suppresses a later same-revision retry.
+    session->modelMarked = false;
     size_t index = 0;
     for (const auto &item : items) {
         std::string annotation;
@@ -452,6 +453,7 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
         // 本地模型参与本轮（重排或生成的整句）：首选/模型直出的候选加 ✦，设置页有图例。
         if (modelGenerated || (modelRescored && index == 0 && !text.empty())) {
             annotation = "✦模型 " + annotation;
+            modelMarked = true;
         }
         list->append(std::make_unique<qingjian::Word>(text, annotation, [this, alive = alive_, watched, index, revision, identity](InputContext *ic) {
             if (*alive && ic && ic == watched.get() && ic->hasFocus() && ic->propertyFor(&sessions_)->revision == revision)
@@ -459,6 +461,7 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
         }));
         ++index;
     }
+    session->modelMarked = modelMarked;
     auto highlight = frame.at("highlight").get<size_t>();
     if (highlight < items.size()) list->setGlobalCursorIndex(static_cast<int>(highlight));
     auto &panel = context->inputPanel();

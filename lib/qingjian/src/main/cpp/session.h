@@ -10,7 +10,7 @@ struct Session final : fcitx::InputContextProperty {
         : id(number), owner(shared) {}
     ~Session() override {
         if (auto shared = owner.lock()) {
-            if (opened || opening) shared->retire(id);
+            if (opened) shared->retire(id);
             else shared->contexts.erase(id);
         }
     }
@@ -24,7 +24,6 @@ struct Session final : fcitx::InputContextProperty {
     bool opened = false;
 
     /// 后台握手尚未回到事件线程；析构时仍需关闭 Server 上可能已创建的会话。
-    bool opening = false;
 
     bool focused = false;
 

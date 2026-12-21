@@ -132,6 +132,36 @@ object FcitxDaemon {
     }
 
     /**
+     * Restart fcitx from a background thread, waiting out a transient STARTING/STOPPING state so
+     * the stop+start pair cannot silently no-op. Returns false if the state did not settle in time.
+     */
+    fun restartFcitxBlocking(timeoutMs: Long = 5_000): Boolean = lock.withLock {
+        val lifecycle = realFcitx.lifecycle
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        fun settle() {
+            while (lifecycle.currentState == FcitxLifecycle.State.STARTING ||
+                lifecycle.currentState == FcitxLifecycle.State.STOPPING
+            ) {
+                if (System.nanoTime() >= deadline) return
+                Thread.sleep(10)
+            }
+        }
+        settle()
+        when (lifecycle.currentState) {
+            FcitxLifecycle.State.READY -> {
+                realFcitx.stop()
+                settle()
+                if (lifecycle.currentState != FcitxLifecycle.State.STOPPED) return@withLock false
+            }
+            FcitxLifecycle.State.STOPPED -> Unit
+            else -> return@withLock false
+        }
+        realFcitx.start()
+        return@withLock lifecycle.currentState == FcitxLifecycle.State.STARTING ||
+            lifecycle.currentState == FcitxLifecycle.State.READY
+    }
+
+    /**
      * Stop fcitx instance regardless of connected clients.
      * Should only be used before importing user configuration files,
      * then the App must be restarted as soon as possible.
