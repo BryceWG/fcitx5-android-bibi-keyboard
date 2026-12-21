@@ -1,0 +1,88 @@
+use std::path::PathBuf;
+
+use qingjian_bridge::Bridge;
+use qingjian_platform::LocalModelConfig;
+use serde_json::{Value, json};
+
+fn sample_dict() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../third_party/qingjian/assets/sample/dict.tsv")
+}
+
+fn key(character: &str, virtual_key: u32) -> Value {
+    json!({
+        "LinuxEvent": {
+            "session": 1,
+            "event": {
+                "Key": {
+                    "event": {
+                        "virtual_key": virtual_key,
+                        "character": character,
+                        "modifiers": {
+                            "ctrl": false, "shift": false, "alt": false, "win": false,
+                            "caps": false, "english_mode": false
+                        }
+                    },
+                    "release": false,
+                    "selection_supported": true
+                }
+            }
+        }
+    })
+}
+
+fn opened() -> (Bridge, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut bridge = Bridge::new(&sample_dict(), dir.path(), None, LocalModelConfig::default()).unwrap();
+    let opened = bridge
+        .request(json!({"OpenSession": {"session": 1, "app": "test", "protocol": 11}}))
+        .unwrap();
+    assert_eq!(opened["Update"]["session"], 1);
+    assert_eq!(opened["Update"]["linux_ui"]["version"], 3);
+    let hello = bridge
+        .request(json!({
+            "LinuxHello": {"version": 3, "session": 1, "generation": 1, "context": "0123456789abcdef"}
+        }))
+        .unwrap();
+    assert_eq!(hello["LinuxHello"]["version"], 3);
+    bridge
+        .request(json!({
+            "LinuxEvent": {
+                "session": 1,
+                "event": {"Capabilities": {"sensitive": false, "password": false, "disabled": false}}
+            }
+        }))
+        .unwrap();
+    (bridge, dir)
+}
+
+#[test]
+fn pinyin_candidates_are_rendered_and_first_candidate_commits() {
+    let (mut bridge, _dir) = opened();
+    let first = bridge.request(key("n", 0x4e)).unwrap();
+    assert_eq!(first["KeyResult"]["outcome"], "Consumed");
+    let second = bridge.request(key("i", 0x49)).unwrap();
+    let frame = &second["KeyResult"]["frame"];
+    assert_eq!(frame["candidates"]["items"][0]["text"], "你");
+    assert_eq!(frame["page"], 0);
+
+    let selected = bridge.request(key("1", 0x31)).unwrap();
+    assert_eq!(selected["KeyResult"]["commit"], "你");
+}
+
+#[test]
+fn focus_out_commits_raw_pinyin_and_resets_frame() {
+    let (mut bridge, _dir) = opened();
+    bridge.request(key("n", 0x4e)).unwrap();
+    bridge.request(key("i", 0x49)).unwrap();
+    let response = bridge
+        .request(json!({
+            "LinuxEvent": {
+                "session": 1,
+                "event": {"Deactivate": {"focus_out": true, "client_preedit": false, "capability_changed": false}}
+            }
+        }))
+        .unwrap();
+    assert_eq!(response["KeyResult"]["commit"], "ni");
+    assert!(response["KeyResult"]["frame"]["candidates"]["items"].as_array().is_some_and(Vec::is_empty));
+}

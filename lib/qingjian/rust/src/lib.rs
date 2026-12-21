@@ -1,0 +1,265 @@
+//! In-process bridge between the fcitx5 Android addon and qingjian's Linux router.
+//!
+//! The wire format deliberately matches the Linux fcitx5 plugin's JSON messages. That keeps the
+//! addon thin and lets the engine-side protocol stay in qingjian instead of being reimplemented
+//! in C++.
+
+use std::collections::HashMap;
+use std::ffi::{CStr, CString};
+use std::os::raw::c_char;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+
+use qingjian_linux_server::{AssemblySpec, ModelDirs, Router, RouterConfig, assembly};
+use qingjian_platform::protocol::linux::LINUX_UI_PROTOCOL;
+use qingjian_platform::protocol::{Frame, PROTOCOL_VERSION};
+use qingjian_platform::{Config, LocalModelConfig, UserDirs};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+struct Session {
+    identity: Option<Value>,
+    capabilities: bool,
+}
+
+pub struct Bridge {
+    router: Router,
+    sessions: HashMap<u64, Session>,
+}
+
+impl Bridge {
+    /// Build a self-contained engine instance from a dictionary, a private user directory and the
+    /// selected local model configuration.
+    pub fn new(
+        dict: &Path,
+        user: &Path,
+        bundled_root: Option<&Path>,
+        model: LocalModelConfig,
+    ) -> Result<Self, String> {
+        let user_dirs = UserDirs::at(user.to_path_buf());
+        user_dirs.prepare();
+        let mut spec = AssemblySpec::new(dict);
+        spec.user = Some(user_dirs.clone());
+        let engine = assembly::assemble(&spec).map_err(|error| error.to_string())?;
+        let mut router = Router::new(engine, RouterConfig::from(&Config::default()));
+        router.configure_local_model(
+            ModelDirs {
+                downloaded: Some(user_dirs.models()),
+                bundled_root: bundled_root.unwrap_or(Path::new("")).to_path_buf(),
+            },
+            &model,
+        );
+        Ok(Self {
+            router,
+            sessions: HashMap::new(),
+        })
+    }
+
+    fn open_session(&mut self, body: &Value) -> Option<Value> {
+        let local = body.get("session")?.as_u64()?;
+        if self.sessions.contains_key(&local) {
+            return None;
+        }
+        if body.get("protocol").and_then(Value::as_u64) != Some(u64::from(PROTOCOL_VERSION)) {
+            return None;
+        }
+        self.router.handle_linux(json!({
+            "OpenSession": {
+                "session": local,
+                "app": body.get("app").cloned().unwrap_or(Value::Null),
+                "protocol": PROTOCOL_VERSION,
+            }
+        }));
+        self.sessions.insert(
+            local,
+            Session {
+                identity: None,
+                capabilities: false,
+            },
+        );
+        Some(json!({
+            "Update": {
+                "session": local,
+                "frame": Frame::default(),
+                "linux_ui": self.router.display_settings(),
+            }
+        }))
+    }
+
+    fn hello(&mut self, body: &Value) -> Option<Value> {
+        let local = body.get("session")?.as_u64()?;
+        if body.get("version").and_then(Value::as_u64) != Some(u64::from(LINUX_UI_PROTOCOL)) {
+            return None;
+        }
+        let context = body.get("context")?.as_str()?;
+        if context.is_empty() || context.len() > 64 {
+            return None;
+        }
+        let generation = body.get("generation")?.as_u64().filter(|value| *value > 0)?;
+        let session = self.sessions.get(&local)?;
+        if session.identity.is_some() {
+            return None;
+        }
+        if self.sessions.values().any(|session| {
+            session.identity.as_ref().is_some_and(|identity| {
+                identity["context"].as_str() == Some(context)
+                    || identity["generation"].as_u64() != Some(generation)
+            })
+        }) {
+            return None;
+        }
+        let identity = json!({
+            "generation": generation,
+            "context": context,
+            "revision": 0,
+        });
+        self.router.handle_linux(json!({
+            "DisplayReporting": {"session": local, "identity": identity}
+        }));
+        self.sessions.get_mut(&local)?.identity = Some(identity);
+        let mut settings = self.router.display_settings();
+        settings["session"] = json!(local);
+        Some(json!({"LinuxHello": settings}))
+    }
+
+    fn linux_event(&mut self, body: &Value) -> Option<Value> {
+        let local = body.get("session")?.as_u64()?;
+        let event = body.get("event")?;
+        let capabilities = event.get("Capabilities").is_some();
+        let session = self.sessions.get_mut(&local)?;
+        if session.identity.is_none() || (!session.capabilities && !capabilities) {
+            return None;
+        }
+        session.capabilities |= capabilities;
+        self.router.handle_linux(json!({
+            "LinuxEvent": {"session": local, "event": event}
+        }))
+    }
+
+    /// Handle one JSON request, exactly like the Linux server's IPC connection does.
+    pub fn request(&mut self, request: Value) -> Option<Value> {
+        let response = if let Some(body) = request.get("OpenSession") {
+            self.open_session(body)
+        } else if let Some(body) = request.get("LinuxHello") {
+            self.hello(body)
+        } else if let Some(body) = request.get("LinuxEvent") {
+            self.linux_event(body)
+        } else if request.get("Poll").is_some() {
+            let local = request.get("Poll")?.get("session")?.as_u64()?;
+            let session = self.sessions.get(&local)?;
+            if session.identity.is_none() {
+                return None;
+            }
+            self.router.handle_linux(json!({
+                "Poll": {"session": local}
+            }))
+        } else if let Some(body) = request.get("CloseSession") {
+            let local = body.get("session")?.as_u64()?;
+            self.sessions.remove(&local);
+            self.router.handle_linux(json!({
+                "CloseSession": {"session": local}
+            }))
+        } else {
+            // DisplayAcknowledged and any future client messages already use global session ids.
+            self.router.handle_linux(request)
+        };
+        response
+    }
+
+    /// Drive loading / rescoring / prediction timers. The addon calls this from its poll timer.
+    pub fn tick(&mut self) {
+        self.router.tick();
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateConfig {
+    dict: String,
+    user: String,
+    #[serde(default)]
+    bundled_root: Option<String>,
+    #[serde(default)]
+    model: LocalModelConfig,
+}
+
+#[repr(C)]
+pub struct QjHandle {
+    bridge: Bridge,
+}
+
+fn c_string(value: impl AsRef<str>) -> *mut c_char {
+    CString::new(value.as_ref())
+        .unwrap_or_else(|_| CString::new("<invalid utf-8>").expect("constant string"))
+        .into_raw()
+}
+
+/// Create a bridge from a JSON config: `{dict, user, bundled_root?, model?}`.
+///
+/// Returns null on invalid config or when the dictionary cannot be loaded.
+#[unsafe(no_mangle)]
+pub extern "C" fn qingjian_bridge_new(config: *const c_char) -> *mut QjHandle {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if config.is_null() {
+            return None;
+        }
+        let bytes = unsafe { CStr::from_ptr(config) }.to_str().ok()?;
+        let config: CreateConfig = serde_json::from_str(bytes).ok()?;
+        let bridge = Bridge::new(
+            Path::new(&config.dict),
+            Path::new(&config.user),
+            config.bundled_root.as_deref().map(Path::new),
+            config.model,
+        )
+        .ok()?;
+        Some(Box::into_raw(Box::new(QjHandle { bridge })))
+    }));
+    result.ok().flatten().unwrap_or(std::ptr::null_mut())
+}
+
+/// Send one JSON request. The returned string is owned by the caller and must be released with
+/// [`qingjian_bridge_free_string`]. A null/`"null"` return means "no response".
+#[unsafe(no_mangle)]
+pub extern "C" fn qingjian_bridge_request(handle: *mut QjHandle, request: *const c_char) -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        if handle.is_null() || request.is_null() {
+            return None;
+        }
+        let bytes = unsafe { CStr::from_ptr(request) }.to_str().ok()?;
+        let request: Value = serde_json::from_str(bytes).ok()?;
+        let bridge = unsafe { &mut (*handle).bridge };
+        let response = bridge.request(request);
+        Some(response.unwrap_or(Value::Null).to_string())
+    }));
+    match result {
+        Ok(Some(response)) => c_string(response),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// Advance background model / learning work.
+#[unsafe(no_mangle)]
+pub extern "C" fn qingjian_bridge_tick(handle: *mut QjHandle) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if let Some(handle) = unsafe { handle.as_mut() } {
+            handle.bridge.tick();
+        }
+    }));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn qingjian_bridge_free_string(value: *mut c_char) {
+    if !value.is_null() {
+        unsafe {
+            drop(CString::from_raw(value));
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn qingjian_bridge_destroy(handle: *mut QjHandle) {
+    if !handle.is_null() {
+        let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+            drop(Box::from_raw(handle));
+        }));
+    }
+}
