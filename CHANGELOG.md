@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-21
+
+### Fixed
+- repair preference dialogs and surface model activity ([14663ac](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/14663ac520049a3d8ce3756b3dfa1316df401214))
+
 ## [0.5.1] - 2026-12-21
 
 ### Fixed
