@@ -45,7 +45,7 @@
 
 ### 2.3 青简本地模型（知意 / 含章·通变）
 
-- `third_party/qingjian/`：git subtree 固定的青简源码；只保留 `qingjian-predict` 改用 rustls 的 2 行构建补丁，详见 `docs/qingjian/UPSTREAM.md`。
+- `third_party/qingjian/`：git subtree 固定的青简源码；保留 `qingjian-predict` 改用 rustls 的 2 行构建补丁，以及只读诊断补丁 `Engine::last_rescored()`/`Router::last_rescored()`（用于候选前 `✦` 模型介入标记），详见 `docs/qingjian/UPSTREAM.md`。
 - `lib/qingjian/rust/`：新 Rust bridge crate（C ABI，进程内调用青简 Linux Router）；不引用 fcitx/Android UI。
 - `app/.../qingjian/` 与 `ui/main/settings/qingjian/`：模型目录/下载服务/通知/设置存储；FGS 下载与全部可调输入设置，见 `docs/qingjian/ARCHITECTURE.md`。
 - `lib/qingjian/src/main/cpp/`：从青简 Linux fcitx5 插件移植的 native addon；IPC 改为进程内 C ABI，数据路径改为 fcitx `StandardPaths`。

@@ -153,6 +153,11 @@ impl Router {
         self.engine.has_choice_model()
     }
 
+    /// 最近一次查询是否经过本地模型（含章·通变或知意）处理，供前端做诊断提示。
+    pub fn last_rescored(&self) -> bool {
+        self.engine.last_rescored()
+    }
+
     /// 当前生效的知意档位。
     pub fn choice_tier(&self) -> ChoiceTier {
         self.applied_model.zhiyi_tier.choice_tier()
