@@ -40,6 +40,9 @@ struct Session final : fcitx::InputContextProperty {
 
     nlohmann::json displayIdentity;
 
+    /// 当前展示的帧是否已经带有本地模型标记；模型重排后帧内容不变时仍需补一次重画。
+    bool modelMarked = false;
+
     /// 仅缓存 Server 已确认的能力；尚未成功发送不能视为同步。
     nlohmann::json capabilities;
 
