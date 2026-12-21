@@ -15,11 +15,17 @@ Android 交叉编译时 `qingjian-predict` 默认走 `native-tls` / OpenSSL，�
 qingjian-predict = { path = "...", default-features = false, features = ["rustls"] }
 ```
 
+另有一个只读诊断补丁（不改变候选生成行为）：
+
+- `third_party/qingjian/crates/qingjian-core/src/engine/query/mod.rs`：增加 `Engine::last_rescored()`，返回最近一次查询是否经过本地模型重排/选词。
+- `third_party/qingjian/apps/linux/server/src/dispatch/rescore/mod.rs`：增加 `Router::last_rescored()` 转发该状态。
+- `lib/qingjian/rust/src/lib.rs` 在响应帧里附加 `model_rescored` 字段，Android addon 据此在候选前显示 `✦`；Linux 客户端会忽略未知字段。
+
 其余青简源码保持不变。升级上游时：
 
 ```bash
 git subtree pull --prefix third_party/qingjian https://github.com/qingjian-team/qingjian.git main --squash
-# 重新应用上述 rustls 补丁，然后：
+# 重新应用上述 rustls 补丁与 last_rescored 诊断补丁，然后：
 cd third_party/qingjian
 RUSTUP_TOOLCHAIN=1.100.0 cargo check -p qingjian-linux-server --target aarch64-linux-android --locked
 ```
@@ -42,3 +48,4 @@ RUSTUP_TOOLCHAIN=1.100.0 cargo check -p qingjian-linux-server --target aarch64-l
 3. 检查 Linux 插件协议版本（当前 `PROTOCOL_VERSION=11`、`LINUX_UI_PROTOCOL=3`）；如果上游升级，addon 的 `OpenSession`/`LinuxHello` 常量需同步。
 4. 重新执行 `lib/qingjian/src/main/cpp` diff，避免把上游未审的 IPC/异步路径带进 Android；同步核对 `GeneralSettings` 字段与 `Connection::config`。
 5. 上游若新增模型目录布局（如知意目录名），同步修改 `app/.../qingjian/QingjianModelStore.kt` 与 `res/raw/qingjian_models.json`。
+6. 同步核对 `Engine::last_rescored()` / `Router::last_rescored()` 诊断补丁，以及 addon 的 `model_rescored` → `✦` 候选标记。

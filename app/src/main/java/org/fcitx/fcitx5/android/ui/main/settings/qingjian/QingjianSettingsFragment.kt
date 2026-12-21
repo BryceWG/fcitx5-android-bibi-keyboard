@@ -64,6 +64,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     private var fullWidthPreference: SwitchPreferenceCompat? = null
     private var englishFullWidthPreference: SwitchPreferenceCompat? = null
     private var contextMemoryPreference: EditTextPreference? = null
+    private var modelStatusPreference: Preference? = null
     private var downloadSourcePreference: ListPreference? = null
     private var notificationPermissionPreference: Preference? = null
     private var storagePreference: Preference? = null
@@ -102,6 +103,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
             addCategory(R.string.qingjian_scheme_category) {
                 schemePreference = listPreference(
+                    key = QingjianPreferenceKeys.SCHEME,
                     titleRes = R.string.qingjian_scheme,
                     entriesRes = R.array.qingjian_scheme_entries,
                     valuesRes = R.array.qingjian_scheme_values,
@@ -113,6 +115,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
             }
             addCategory(R.string.qingjian_models_category) {
                 nonePreference = Preference(context).apply {
+                    key = QingjianPreferenceKeys.MODEL_NONE
+                    isPersistent = false
                     title = context.getString(R.string.qingjian_models_none)
                     isSingleLineTitle = false
                     setOnPreferenceClickListener {
@@ -122,6 +126,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                 }.also { addPreference(it) }
                 for (model in catalog) {
                     val preference = Preference(context).apply {
+                        key = QingjianPreferenceKeys.model(model.id)
+                        isPersistent = false
                         title = model.title
                         isSingleLineTitle = false
                         setOnPreferenceClickListener {
@@ -133,6 +139,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     addPreference(preference)
                 }
                 contextMemoryPreference = EditTextPreference(context).apply {
+                    key = QingjianPreferenceKeys.CONTEXT_MEMORY_SECONDS
+                    isPersistent = false
                     title = context.getString(R.string.qingjian_context_memory)
                     isSingleLineTitle = false
                     text = QingjianModelStore.readContextMemorySeconds(userDir).toString()
@@ -157,9 +165,27 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                         }
                     }
                 }.also { addPreference(it) }
+                modelStatusPreference = Preference(context).apply {
+                    key = QingjianPreferenceKeys.MODEL_STATUS
+                    isPersistent = false
+                    title = context.getString(R.string.qingjian_model_status_title)
+                    isSingleLineTitle = false
+                }.also { addPreference(it) }
+                addPreference(Preference(context).apply {
+                    key = QingjianPreferenceKeys.MODEL_HELP
+                    isPersistent = false
+                    title = context.getString(R.string.qingjian_model_help_title)
+                    summary = context.getString(R.string.qingjian_model_help_summary)
+                    isSingleLineTitle = false
+                    setOnPreferenceClickListener {
+                        showModelHelp()
+                        true
+                    }
+                })
             }
             addCategory(R.string.qingjian_behavior_category) {
                 pageSizePreference = listPreference(
+                    key = QingjianPreferenceKeys.PAGE_SIZE,
                     titleRes = R.string.qingjian_page_size,
                     entries = (1..10).map { it.toString() }.toTypedArray(),
                     values = (1..10).map { it.toString() }.toTypedArray(),
@@ -169,6 +195,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(page_size = pageSize))
                 }.also { addPreference(it) }
                 preeditPreference = listPreference(
+                    key = QingjianPreferenceKeys.PREEDIT,
                     titleRes = R.string.qingjian_preedit,
                     entriesRes = R.array.qingjian_preedit_entries,
                     valuesRes = R.array.qingjian_preedit_values,
@@ -177,6 +204,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(preedit = value))
                 }.also { addPreference(it) }
                 layoutPreference = listPreference(
+                    key = QingjianPreferenceKeys.LAYOUT,
                     titleRes = R.string.qingjian_layout,
                     entriesRes = R.array.qingjian_layout_entries,
                     valuesRes = R.array.qingjian_layout_values,
@@ -185,6 +213,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(layout = value))
                 }.also { addPreference(it) }
                 englishCandidatesPreference = switchPreference(
+                    key = QingjianPreferenceKeys.ENGLISH_CANDIDATES,
                     titleRes = R.string.qingjian_english_candidates,
                     summaryRes = R.string.qingjian_english_candidates_summary,
                     value = settings.english_candidates,
@@ -192,6 +221,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(english_candidates = value))
                 }.also { addPreference(it) }
                 chineseFirstPreference = switchPreference(
+                    key = QingjianPreferenceKeys.CHINESE_FIRST,
                     titleRes = R.string.qingjian_chinese_first,
                     summaryRes = R.string.qingjian_chinese_first_summary,
                     value = settings.chinese_first,
@@ -199,6 +229,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(chinese_first = value))
                 }.also { addPreference(it) }
                 spellingCorrectionPreference = switchPreference(
+                    key = QingjianPreferenceKeys.SPELLING_CORRECTION,
                     titleRes = R.string.qingjian_spelling_correction,
                     summaryRes = R.string.qingjian_spelling_correction_summary,
                     value = settings.spelling_correction,
@@ -206,6 +237,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(spelling_correction = value))
                 }.also { addPreference(it) }
                 zeroInitialPreference = switchPreference(
+                    key = QingjianPreferenceKeys.ZERO_INITIAL_ABBREVIATION,
                     titleRes = R.string.qingjian_zero_initial_abbreviation,
                     summaryRes = R.string.qingjian_zero_initial_abbreviation_summary,
                     value = settings.zero_initial_abbreviation,
@@ -213,6 +245,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(zero_initial_abbreviation = value))
                 }.also { addPreference(it) }
                 fullWidthPreference = switchPreference(
+                    key = QingjianPreferenceKeys.FULL_WIDTH_PUNCTUATION,
                     titleRes = R.string.qingjian_full_width_punctuation,
                     summaryRes = R.string.qingjian_full_width_punctuation_summary,
                     value = settings.full_width_punctuation,
@@ -220,6 +253,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     saveSettings(settings.copy(full_width_punctuation = value))
                 }.also { addPreference(it) }
                 englishFullWidthPreference = switchPreference(
+                    key = QingjianPreferenceKeys.ENGLISH_FULL_WIDTH_PUNCTUATION,
                     titleRes = R.string.qingjian_english_full_width_punctuation,
                     summaryRes = R.string.qingjian_english_full_width_punctuation_summary,
                     value = settings.english_full_width_punctuation,
@@ -229,6 +263,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
             }
             addCategory(R.string.qingjian_download_category) {
                 downloadSourcePreference = listPreference(
+                    key = QingjianPreferenceKeys.DOWNLOAD_SOURCE,
                     titleRes = R.string.qingjian_download_source,
                     entriesRes = R.array.qingjian_download_source_entries,
                     valuesRes = R.array.qingjian_download_source_values,
@@ -238,6 +273,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     QingjianSettingsStore.writeDownloadSource(userDir, value)
                 }.also { addPreference(it) }
                 notificationPermissionPreference = Preference(context).apply {
+                    key = QingjianPreferenceKeys.NOTIFICATION_PERMISSION
+                    isPersistent = false
                     title = context.getString(R.string.qingjian_notification_permission)
                     isSingleLineTitle = false
                     setOnPreferenceClickListener {
@@ -248,11 +285,15 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
             }
             addCategory(R.string.qingjian_manage_category) {
                 storagePreference = Preference(context).apply {
+                    key = QingjianPreferenceKeys.STORAGE
+                    isPersistent = false
                     title = context.getString(R.string.qingjian_storage_title)
                     isSingleLineTitle = false
                 }.also { addPreference(it) }
                 for (model in catalog) {
                     val preference = Preference(context).apply {
+                        key = QingjianPreferenceKeys.delete(model.id)
+                        isPersistent = false
                         title = context.getString(R.string.qingjian_delete_model_title, model.title)
                         summary = context.getString(R.string.qingjian_delete_model_summary)
                         isSingleLineTitle = false
@@ -265,6 +306,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                     addPreference(preference)
                 }
                 addPreference(Preference(context).apply {
+                    key = QingjianPreferenceKeys.RESET
+                    isPersistent = false
                     title = context.getString(R.string.qingjian_reset_title)
                     summary = context.getString(R.string.qingjian_reset_summary)
                     isSingleLineTitle = false
@@ -275,6 +318,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
                 })
             }
             addPreference(Preference(context).apply {
+                key = QingjianPreferenceKeys.NOTE
+                isPersistent = false
                 title = context.getString(R.string.qingjian_models_note)
                 isSingleLineTitle = false
                 isEnabled = false
@@ -302,6 +347,7 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     }
 
     private fun listPreference(
+        key: String,
         titleRes: Int,
         value: String,
         entriesRes: Int? = null,
@@ -310,6 +356,8 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
         values: Array<String>? = null,
         onChange: (String) -> Unit,
     ): ListPreference = ListPreference(requireContext()).apply {
+        this.key = key
+        isPersistent = false
         title = context.getString(titleRes)
         isSingleLineTitle = false
         this.entries = entriesRes?.let { resources.getStringArray(it) } ?: entries ?: arrayOf()
@@ -323,11 +371,14 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
     }
 
     private fun switchPreference(
+        key: String,
         titleRes: Int,
         summaryRes: Int,
         value: Boolean,
         onChange: (Boolean) -> Unit,
     ): SwitchPreferenceCompat = SwitchPreferenceCompat(requireContext()).apply {
+        this.key = key
+        isPersistent = false
         title = context.getString(titleRes)
         summary = context.getString(summaryRes)
         isSingleLineTitle = false
@@ -396,6 +447,30 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
         }
         storagePreference?.summary =
             getString(R.string.qingjian_storage_used, Formatter.formatShortFileSize(requireContext(), used))
+        modelStatusPreference?.summary = when {
+            selected == null -> getString(R.string.qingjian_model_status_none)
+            else -> {
+                val model = catalog.firstOrNull { it.id == selected.id }
+                val name = model?.title ?: selected.id
+                val installed = model != null && QingjianModelStore.isInstalled(userDir, model)
+                getString(
+                    R.string.qingjian_model_status_summary,
+                    name,
+                    getString(
+                        if (installed) R.string.qingjian_model_status_installed
+                        else R.string.qingjian_model_status_missing
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun showModelHelp() {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.qingjian_model_help_title)
+            .setMessage(R.string.qingjian_model_help_message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun onModelClicked(model: QingjianModel) {

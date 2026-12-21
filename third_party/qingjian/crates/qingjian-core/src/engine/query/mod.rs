@@ -35,6 +35,12 @@ pub(super) use result::{join_marked, join_spelled};
 pub(super) use snapshot::QuerySnapshot;
 
 impl Engine {
+    /// 最近一次查询的候选顺序是否经过本地模型（含章·通变重排或知意选词）处理。
+    /// 每次 [`Self::query`] 开头清零，模型介入时重新置位；只用于平台层的诊断提示。
+    pub fn last_rescored(&self) -> bool {
+        self.last_rescored.get()
+    }
+
     /// 解析当前缓冲区并生成排好序的候选。**不带译文**，译文由 [`Self::annotate`] 补。
     ///
     /// 光标停在拼音中间时只按光标前的那段算候选（`ni|hao` 出 你），光标后的拼音留着，

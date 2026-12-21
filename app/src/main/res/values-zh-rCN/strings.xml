@@ -436,4 +436,19 @@
     <string name="qingjian_download_notification_failed">下载失败：%1$s</string>
     <string name="qingjian_download_busy">另一个模型正在下载</string>
     <string name="qingjian_storage_title">已安装模型</string>
+    <string name="qingjian_model_status_title">模型工作状态</string>
+    <string name="qingjian_model_status_none">未选择本地模型。请在上方选择；修改后重启 fcitx 生效。</string>
+    <string name="qingjian_model_status_installed">模型文件已安装</string>
+    <string name="qingjian_model_status_missing">已选择，但模型文件缺失，请重新下载</string>
+    <string name="qingjian_model_status_summary">%1$s · %2$s。候选前的 ✦ 表示本轮经过本地模型重排或生成；停键片刻后结果才到达。</string>
+    <string name="qingjian_model_help_title">如何测试模型</string>
+    <string name="qingjian_model_help_summary">测试步骤与 ✦ 标记说明</string>
+    <string name="qingjian_model_help_message">本地模型只在中文输入框组句时工作；停键约 0.3–0.5 秒后模型结果才到达，且只影响第一页候选。
+
+• 知意：读取光标前文重排第一页候选。试着先上屏不同前文（如“今天天气”与“明天开会”），再输入同一串拼音，比较首选变化。
+• 含章·通变：给整句候选重排，并在词库拼不出整句时补出候选。输入较长拼音（6 个音节以上），停顿后观察整句首选。
+
+候选前出现 ✦ 表示该轮由本地模型参与（重排或生成）。短词通常看不出变化。
+
+修改或下载模型后会自动重启 fcitx。</string>
 </resources>

@@ -430,6 +430,7 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
     list->setLabels({"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"});
     list->setLayoutHint(frame.value("layout", "horizontal") == "vertical" ? CandidateLayoutHint::Vertical : CandidateLayoutHint::Horizontal);
     nlohmann::json senses = nlohmann::json::array();
+    const bool modelRescored = frame.value("model_rescored", false);
     size_t index = 0;
     for (const auto &item : items) {
         std::string annotation;
@@ -442,7 +443,15 @@ void QingjianEngine::render(InputContext *context, const nlohmann::json &frame) 
             if (sense.value("fresh", false)) annotation += " · 生";
         }
         // `kind` 可能是对象（自定义短语是 `{"Custom": n}`），`value()` 遇到类型不符会抛异常，只认字符串
-        if (auto kind = item.find("kind"); kind != item.end() && kind->is_string() && *kind == "Cloud") annotation = "☁ " + annotation;
+        bool modelGenerated = false;
+        if (auto kind = item.find("kind"); kind != item.end() && kind->is_string()) {
+            if (*kind == "Cloud") annotation = "☁ " + annotation;
+            modelGenerated = *kind == "Generated";
+        }
+        // 本地模型参与本轮（重排或生成的整句）：首选/模型直出的候选加 ✦，设置页有图例。
+        if (modelGenerated || (modelRescored && index == 0 && !text.empty())) {
+            annotation = "✦ " + annotation;
+        }
         list->append(std::make_unique<qingjian::Word>(text, annotation, [this, alive = alive_, watched, index, revision, identity](InputContext *ic) {
             if (*alive && ic && ic == watched.get() && ic->hasFocus() && ic->propertyFor(&sessions_)->revision == revision)
                 exchange(ic, {{"Candidate", {{"identity", identity}, {"index", index}}}});

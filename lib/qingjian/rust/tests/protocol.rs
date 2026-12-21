@@ -87,6 +87,7 @@ fn pinyin_candidates_are_rendered_and_first_candidate_commits() {
     let frame = &second["KeyResult"]["frame"];
     assert_eq!(frame["candidates"]["items"][0]["text"], "你");
     assert_eq!(frame["page"], 0);
+    assert_eq!(frame["model_rescored"], false);
 
     let selected = bridge.request(key("1", 0x31)).unwrap();
     assert_eq!(selected["KeyResult"]["commit"], "你");

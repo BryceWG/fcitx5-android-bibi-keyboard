@@ -234,6 +234,10 @@ impl Bridge {
             // DisplayAcknowledged and any future client messages already use global session ids.
             self.router.handle_linux(request)
         };
+        let mut response = response;
+        if let Some(response) = response.as_mut() {
+            annotate_model_rescored(response, self.router.last_rescored());
+        }
         response
     }
 
@@ -241,6 +245,29 @@ impl Bridge {
     pub fn tick(&mut self) {
         qingjian_core::parser::set_zero_initial_abbreviation(self.zero_initial_abbreviation);
         self.router.tick();
+    }
+}
+
+/// Adds the per-query model flag to every frame in a router response.
+///
+/// This is an extra field for the Android addon's visual marker (`✦`); the Linux client
+/// ignores unknown fields, so the qingjian wire protocol stays compatible.
+fn annotate_model_rescored(value: &mut Value, rescored: bool) {
+    match value {
+        Value::Object(map) => {
+            if let Some(frame) = map.get_mut("frame").and_then(Value::as_object_mut) {
+                frame.insert("model_rescored".to_owned(), Value::Bool(rescored));
+            }
+            for child in map.values_mut() {
+                annotate_model_rescored(child, rescored);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                annotate_model_rescored(item, rescored);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -422,6 +449,19 @@ mod tests {
         assert!(!general.zero_initial_abbreviation);
         assert!(general.full_width_punctuation);
         assert!(!general.english_full_width_punctuation);
+    }
+
+    #[test]
+    fn annotates_frames_with_the_model_flag() {
+        let mut response = json!({
+            "Update": {
+                "frame": {"candidates": {"items": []}}
+            }
+        });
+        annotate_model_rescored(&mut response, true);
+        assert_eq!(response["Update"]["frame"]["model_rescored"], true);
+        annotate_model_rescored(&mut response, false);
+        assert_eq!(response["Update"]["frame"]["model_rescored"], false);
     }
 
     #[test]
