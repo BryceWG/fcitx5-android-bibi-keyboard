@@ -63,21 +63,13 @@ fcitxComponent {
         "fcitx5",
         "fcitx5-lua",
         "libime",
-        "fcitx5-chinese-addons",
-        "qingjian"
+        "fcitx5-chinese-addons"
     )
     // exclude (delete immediately after install) tables that nobody would use
     excludeFiles = listOf("cangjie", "erbi", "qxm", "wanfeng").map {
         "usr/share/fcitx5/inputmethod/$it.conf"
     }
     installPrebuiltAssets = true
-    modifyFiles = mapOf(
-        // Make 青简 the default Chinese input method on fresh profiles; existing Pinyin profiles
-        // are migrated at runtime when a local model is selected.
-        "usr/share/fcitx5/default/zh_CN" to { file ->
-            file.writeText("[DefaultInputMethod]\n0=qingjian\n1=pinyin\n2=rime\n")
-        }
-    )
 }
 
 ksp {
@@ -90,7 +82,6 @@ dependencies {
     implementation(project(":lib:fcitx5-lua"))
     implementation(project(":lib:libime"))
     implementation(project(":lib:fcitx5-chinese-addons"))
-    implementation(project(":lib:qingjian"))
     implementation(project(":lib:common"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)

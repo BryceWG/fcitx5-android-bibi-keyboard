@@ -91,7 +91,6 @@ value class CapabilityFlags constructor(val flags: ULong) {
         val DefaultFlags = CapabilityFlags(
             CapabilityFlag.Preedit,
             CapabilityFlag.ClientUnfocusCommit,
-            CapabilityFlag.SurroundingText,
             CapabilityFlag.CommitStringWithCursor
         )
 
@@ -177,9 +176,6 @@ value class CapabilityFlags constructor(val flags: ULong) {
                     }
                 }
             }
-            if (CapabilityFlags(flags).hasPasswordOrSensitive()) {
-                flags = flags.and(CapabilityFlag.SurroundingText.flag.inv())
-            }
             return CapabilityFlags(flags)
         }
     }
@@ -189,10 +185,6 @@ value class CapabilityFlags constructor(val flags: ULong) {
     fun has(flag: ULong) = flags.hasFlag(flag)
 
     fun has(flag: CapabilityFlag) = flags.hasFlag(flag.flag)
-
-    /** Password and Sensitive are separate bits; a field normally has only one of them. */
-    fun hasPasswordOrSensitive() =
-        (flags and CapabilityFlag.PasswordOrSensitive.flag) != 0UL
 
     fun toLong() = flags.toLong()
 }

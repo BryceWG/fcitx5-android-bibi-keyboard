@@ -117,8 +117,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
     override suspend fun toggleIme() = withFcitxContext { toggleInputMethod() }
     override suspend fun activateIme(ime: String) = withFcitxContext { setInputMethod(ime) }
-    override suspend fun ensureInputMethod(ime: String): Int =
-        withFcitxContext { ensureInputMethodNative(ime) }
     override suspend fun enumerateIme(forward: Boolean) =
         withFcitxContext { nextInputMethod(forward) }
 
@@ -173,9 +171,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     override suspend fun deactivate(uid: Int) = withFcitxContext { deactivateInputContext(uid) }
     override suspend fun setCapFlags(flags: CapabilityFlags) =
         withFcitxContext { setCapabilityFlags(flags.toLong()) }
-
-    override suspend fun setSurroundingText(text: String, cursor: Int, anchor: Int) =
-        withFcitxContext { setSurroundingTextJni(text, cursor, anchor) }
 
     override suspend fun statusArea(): Array<Action> =
         withFcitxContext { getFcitxStatusAreaActions() ?: emptyArray() }
@@ -305,9 +300,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         external fun setInputMethod(ime: String)
 
         @JvmStatic
-        external fun ensureInputMethodNative(ime: String): Int
-
-        @JvmStatic
         external fun availableInputMethods(): Array<InputMethodEntry>?
 
         @JvmStatic
@@ -366,9 +358,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
         @JvmStatic
         external fun setCapabilityFlags(flags: Long)
-
-        @JvmStatic
-        external fun setSurroundingTextJni(text: String, cursor: Int, anchor: Int)
 
         @JvmStatic
         external fun getFcitxStatusAreaActions(): Array<Action>?
