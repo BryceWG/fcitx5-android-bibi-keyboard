@@ -56,6 +56,12 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease -PbuildABI=arm64-v8a
 
+      - name: Verify Qingjian addon resolution
+        run: |
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)
+          test -n "$APK"
+          python3 scripts/check_qingjian_apk.py "$APK" --abi arm64-v8a
+
       - name: Get commit info
         id: commit_info
         run: |

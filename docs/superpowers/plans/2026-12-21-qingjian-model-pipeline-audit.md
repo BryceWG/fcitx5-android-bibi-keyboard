@@ -55,3 +55,8 @@ v0.5.6 修复：
 2. 新增原生 `ensureInputMethod(ime)` / JNI `ensureInputMethodNative`：加载 addon、把青简加入当前组、设为默认并持久化 profile、切换当前 InputContext。
 3. `FcitxInputMethodService` 在 `onCreate`/`onStartInput`/`onStartInputView` 检测到已选本地模型时自动调用；设置页新增“当前输入法”行，显示当前输入法并支持点击切换到青简。
 4. 模型帮助/文档补充“模型只在青简输入法下生效”；新增 `QingjianInputMethodConfigTest` 防回归。
+
+
+## 更正（2026-12-22）
+
+v0.5.5→v0.5.6 日志复盘曾把“青简不可见”归因于 `OnDemand=True` 与默认输入法。后续 v0.5.6 真机日志（`b1567334`）证明首个阻断点是 `qingjian.conf` 的 `Library=qingjian` 导致 Android 加载器寻找不存在的 `qingjian.so`，无法进入 addon 加载及输入法列表；详细证据与修复计划见 `2026-12-22-qingjian-android-addon-resolution.md`。OnDemand/默认项仍保留在 v0.5.6，但不是首因。

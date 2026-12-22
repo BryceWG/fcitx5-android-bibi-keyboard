@@ -458,4 +458,5 @@ Selecting a model also enables and switches to the 青简 input method automatic
     <string name="qingjian_model_ime_unavailable">Input method state unavailable; reopen the keyboard</string>
     <string name="qingjian_model_ime_switched">Switched to 青简; open the keyboard and type</string>
     <string name="qingjian_model_ime_failed">Could not switch to 青简; reopen the keyboard or choose it in Settings → Input Method</string>
+    <string name="qingjian_model_ime_enabled">Qingjian enabled; if the keyboard still shows Pinyin/English, reopen it or select Qingjian</string>
 </resources>

@@ -43,6 +43,7 @@ import org.fcitx.fcitx5.android.qingjian.QingjianModelStore
 import org.fcitx.fcitx5.android.qingjian.QingjianSettings
 import org.fcitx.fcitx5.android.qingjian.QingjianSettingsStore
 import org.fcitx.fcitx5.android.qingjian.loadQingjianCatalog
+import org.fcitx.fcitx5.android.qingjian.QingjianInputMethodPolicy
 import org.fcitx.fcitx5.android.qingjian.QingjianInputMethods
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
@@ -447,15 +448,20 @@ class QingjianSettingsFragment : PaddingPreferenceFragment() {
 
     private fun switchToQingjianInputMethod() {
         restartScope.launch {
-            val switched = try {
+            val result = try {
                 viewModel.fcitx.runOnReady { ensureInputMethod(QingjianInputMethods.QINGJIAN) }
             } catch (_: Exception) {
-                false
+                QingjianInputMethodPolicy.FAILED
             }
             Handler(Looper.getMainLooper()).post {
                 appContext.toast(
-                    if (switched) R.string.qingjian_model_ime_switched
-                    else R.string.qingjian_model_ime_failed
+                    when {
+                        QingjianInputMethodPolicy.isActive(result) ->
+                            R.string.qingjian_model_ime_switched
+                        result == QingjianInputMethodPolicy.ENABLED_ONLY ->
+                            R.string.qingjian_model_ime_enabled
+                        else -> R.string.qingjian_model_ime_failed
+                    }
                 )
                 refreshInputMethodStatus()
             }
