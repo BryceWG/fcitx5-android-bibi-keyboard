@@ -8,6 +8,11 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-22
+
+### Fixed
+- match Android addon library name and gate APKs ([92cb3da](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/92cb3da8ff45c125db22d7307bae1b1951418f2d))
+
 ## [0.5.6] - 2026-12-22
 
 ### Fixed
