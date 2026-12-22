@@ -20,29 +20,14 @@
 
 ## 下载
 
-[<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" width="207" height="80">](https://f-droid.org/packages/org.fcitx.fcitx5.android)
-[<img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="207" height="80">](https://play.google.com/store/apps/details?id=org.fcitx.fcitx5.android)
+`master` 的发布线是 v0.4.0：
 
-你也可以在我们的 Jenkins 服务器上下载**最新的 CI 构建**：[![build status](https://img.shields.io/jenkins/build.svg?jobUrl=https://jenkins.fcitx-im.org/job/android/job/fcitx5-android/)](https://jenkins.fcitx-im.org/job/android/job/fcitx5-android/)
+- **[v0.4.0 — Fcitx5-BibiKeyboard-0.4.0-test-arm64-v8a.apk](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/download/v0.4.0/Fcitx5-BibiKeyboard-0.4.0-test-arm64-v8a.apk)**（arm64-v8a，测试签名）
+- [发布页](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.4.0)
 
-> [!NOTE]
-> 从 GitHub Release、F-Droid 或 Jenkins 下载的 APK 具有相同的签名，因此可以互相覆盖升级；Google Play 版本的签名则不同。
-> <details>
-> <summary>（点击查看详细签名信息）</summary>
-> <ul>
-> <li>包名：<code>org.fcitx.fcitx5.android</code></li>
-> <li>证书 SHA-256 指纹：</li>
-> <ul>
-> <li>GitHub Release/Jenkins/F-Droid</li>
-> <code>E4:DB:1E:9E:DF:F1:36:29:D0:7D:E4:BB:F8:16:5F:E9:BD:85:57:AB:55:09:26:72:DA:8E:40:DB:E4:84:EC:D7</code>
-> <li>Google Play</li>
-> <code>06:53:6F:F6:E8:76:C0:14:E1:4B:44:6F:61:FA:2B:80:9E:06:67:39:A1:D1:17:0D:0A:7A:89:88:4C:48:00:33</code>
-> </ul>
-> </ul>
-> </details>
+`master` 只保留 v0.4.0 功能基线：Fcitx5-android 加 BibiKeyboard 语音/AIDL 修复。融入青简本地引擎与模型的 0.5.x 系列在 [`fcitx5-qingjian`](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/tree/fcitx5-qingjian) 分支；v0.5.8 下载与模型说明见该分支的 [English README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README.md) / [简体中文 README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README_ZH.md)。
 
-如果你想在其他平台上使用 Fcitx5：[macOS](https://github.com/fcitx-contrib/fcitx5-macos)、[iOS](https://github.com/fcitx-contrib/fcitx5-ios)、[HarmonyOS](https://github.com/fcitx-contrib/fcitx5-harmony)、[ChromeOS](https://github.com/fcitx-contrib/fcitx5-chrome)、[Windows](https://github.com/fcitx-contrib/fcitx5-windows)；或者[在浏览器中试用 Fcitx5](https://fcitx-contrib.github.io/online/index.html)。
+本分支只维护 GitHub Release 产物。请使用上方链接下载；不支持本地构建的未签名 Release。
 
 ## BibiKeyboard 分支 — P2 语音/AIDL 加固（0.3.0）
 
