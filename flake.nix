@@ -57,7 +57,6 @@
                       gettext
                       python3
                       icu
-                      rustup
                       androidStudio
                     ];
                     ANDROID_SDK_ROOT =
@@ -71,8 +70,6 @@
                     JAVA_HOME = "${jdk17}";
                     shellHook = lib.optionalString exportCMakeBin ''
                       export PATH="$ANDROID_SDK_ROOT/cmake/${cmakeVersion}/bin:$PATH"
-                    '' + ''
-                      export PATH="$HOME/.cargo/bin:$PATH"
                     '' + lib.optionalString generateLocalProperties ''
                       echo sdk.dir=$ANDROID_SDK_ROOT > local.properties
                     '';

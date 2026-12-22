@@ -1,8 +1,0 @@
-# Large product data is fetched at build time; keep only the tiny sample dictionary in git.
-*.qjm
-dict.qj
-english.qj
-general.qj
-idioms.qj
-.apk
-.part

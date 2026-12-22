@@ -64,10 +64,6 @@ interface FcitxAPI {
 
     suspend fun toggleIme()
     suspend fun activateIme(ime: String)
-
-    /** Load an input method addon if needed, enable it, make it current, and persist the profile. */
-    /** Returns 0 failed, 1 enabled only, 2 active. */
-    suspend fun ensureInputMethod(ime: String): Int
     suspend fun enumerateIme(forward: Boolean = true)
 
     suspend fun currentIme(): InputMethodEntry
@@ -99,7 +95,6 @@ interface FcitxAPI {
     suspend fun activate(uid: Int, pkgName: String)
     suspend fun deactivate(uid: Int)
     suspend fun setCapFlags(flags: CapabilityFlags)
-    suspend fun setSurroundingText(text: String, cursor: Int, anchor: Int)
 
     suspend fun statusArea(): Array<Action>
 

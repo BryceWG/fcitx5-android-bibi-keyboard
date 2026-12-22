@@ -6,7 +6,6 @@
 
 #include <sys/stat.h>
 
-#include <algorithm>
 #include <memory>
 #include <future>
 #include <fstream>
@@ -165,40 +164,6 @@ public:
         // this method remembers input method for each InputContext,
         // while Instance::setCurrentInputMethod(std::string) doesn't
         p_instance->setCurrentInputMethod(ic, ime, true);
-    }
-
-    /// Load an on-demand input method addon, add it to the current group, make it the group
-    /// default, persist the profile, and switch the active input context to it when present.
-    /// Used by the Android keyboard when a local model is selected but the active IM is Pinyin.
-    int ensureInputMethod(const std::string &ime) {
-        if (!p_instance->addonManager().addon(ime, true)) {
-            FCITX_WARN() << "Cannot load input method addon " << ime;
-            return 0;
-        }
-        auto &imMgr = p_instance->inputMethodManager();
-        auto group = imMgr.currentGroup();
-        auto &list = group.inputMethodList();
-        const bool present = std::any_of(list.begin(), list.end(),
-            [&ime](const fcitx::InputMethodGroupItem &item) { return item.name() == ime; });
-        if (!present) {
-            list.emplace_back(ime);
-        }
-        group.setDefaultInputMethod(ime);
-        imMgr.setGroup(std::move(group));
-        imMgr.save();
-        if (auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>()) {
-            p_instance->setCurrentInputMethod(ic, ime, true);
-            if (auto *entry = p_instance->inputMethodEntry(ic);
-                entry && entry->uniqueName() == ime) {
-                FCITX_INFO() << "Activated input method " << ime;
-                return 2;
-            }
-            FCITX_INFO() << "Enabled input method " << ime
-                         << " but active input context did not switch";
-            return 1;
-        }
-        FCITX_INFO() << "Enabled input method " << ime << " (no active input context)";
-        return 1;
     }
 
     std::vector<const fcitx::InputMethodEntry *> availableInputMethods() {
@@ -423,11 +388,6 @@ public:
         p_frontend->call<fcitx::IAndroidFrontend::setCapabilityFlags>(flags);
     }
 
-    void setSurroundingText(const std::string &text, uint32_t cursor, uint32_t anchor) {
-        if (!p_frontend) return;
-        p_frontend->call<fcitx::IAndroidFrontend::setSurroundingText>(text, cursor, anchor);
-    }
-
     std::vector<ActionEntity> statusAreaActions() {
         auto actions = std::vector<ActionEntity>();
         auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
@@ -570,9 +530,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     const std::string lang_ = fcitx::stringutils::split(*locale_, ":")[0];
     const std::string config_home = fcitx::stringutils::joinPath(*extData_, "config");
     const std::string data_home = fcitx::stringutils::joinPath(*extData_, "data");
-    // Qingjian addon reads the same user directory as Kotlin's QingjianModelStore. Pass it
-    // explicitly so a cached StandardPaths instance can never diverge from the app files.
-    const std::string qingjian_user = fcitx::stringutils::joinPath(data_home, "qingjian");
     const std::string usr_share = fcitx::stringutils::joinPath(*appData_, "usr", "share");
     const std::string locale_dir = fcitx::stringutils::joinPath(usr_share, "locale");
     const std::string libime_data = fcitx::stringutils::concat(
@@ -613,7 +570,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     setenv("LIBIME_MODEL_DIRS", libime_data.c_str(), 1);
     // user StandardPath::Type::Data
     setenv("XDG_DATA_HOME", data_home.c_str(), 1);
-    setenv("QINGJIAN_USER_DIR", qingjian_user.c_str(), 1);
     // user StandardPath::Type::Cache
     setenv("XDG_CACHE_HOME", extCache_, 1);
     // user StandardPath::Type::Config
@@ -904,13 +860,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_setInputMethod(JNIEnv *env, jclass claz
 }
 
 extern "C"
-JNIEXPORT jint JNICALL
-Java_org_fcitx_fcitx5_android_core_Fcitx_ensureInputMethodNative(JNIEnv *env, jclass clazz, jstring ime) {
-    RETURN_VALUE_IF_NOT_RUNNING(0)
-    return Fcitx::Instance().ensureInputMethod(CString(env, ime));
-}
-
-extern "C"
 JNIEXPORT jobjectArray JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_availableInputMethods(JNIEnv *env, jclass clazz) {
     RETURN_VALUE_IF_NOT_RUNNING(nullptr)
@@ -1085,17 +1034,6 @@ JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_setCapabilityFlags(JNIEnv *env, jclass clazz, jlong flags) {
     RETURN_IF_NOT_RUNNING
     Fcitx::Instance().setCapabilityFlags(static_cast<uint64_t>(flags));
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_core_Fcitx_setSurroundingTextJni(JNIEnv *env, jclass clazz, jstring text,
-                                                               jint cursor, jint anchor) {
-    RETURN_IF_NOT_RUNNING
-    if (!text || cursor < 0 || anchor < 0) return;
-    Fcitx::Instance().setSurroundingText(static_cast<const char *>(CString(env, text)),
-                                         static_cast<uint32_t>(cursor),
-                                         static_cast<uint32_t>(anchor));
 }
 
 extern "C"

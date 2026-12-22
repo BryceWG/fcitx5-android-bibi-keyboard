@@ -18,20 +18,6 @@
 
 上游同步：本 fork 现在同时跟踪官方 `fcitx5-android/fcitx5-android` 与 `BryceWG/fcitx5-android-bibi-keyboard`；当前审计、fork 定制不变量、冲突热点与合并流程见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。
 
-开发交接/知识库：[FORK_KNOWLEDGE_BASE.md](FORK_KNOWLEDGE_BASE.md)（当前状态、代码地图、防回归红线、测试、发布与多终端约定）。
-
-## 青简本地模型 — 代码来源与项目声明
-
-本仓库是 [Iksutuy/fcitx5-android-bibi-keyboard](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard)（BibiKeyboard 分支），基于上游 [fcitx5-android/fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)。本分支新增的本地输入引擎与模型来自青简项目：
-
-- **引擎/核心源码**：[qingjian-team/qingjian](https://github.com/qingjian-team/qingjian)，固定在提交 `e5467ebc`（0.4.2-dev），放置在 `third_party/qingjian/`。仅应用 `docs/qingjian/UPSTREAM.md` 记录的小补丁（`rustls` 构建补丁与只读的模型参与/状态补丁）；不包含青简自绘 UI、键盘或其他额外输入功能。
-- **Android bridge/addon**：`lib/qingjian/rust/`（封装青简 Linux Router 的 C ABI）与 `lib/qingjian/src/main/cpp/`（fcitx5 薄插件移植），均为 GPL-3.0-or-later。
-- **模型**：含章·通变与知意（`zhiyi-feather`、`zhiyi-flash`、`zhiyi-pumpkin`）由用户从 [qingjian-team/qingjian-models](https://github.com/qingjian-team/qingjian-models) 按需下载，模型权重不随 APK 分发；通变为 GPL-3.0-or-later，知意为 Apache-2.0。
-- **固定数据**：词典与语言模型由 `tools/fetch-qingjian-data.sh` 从青简 v0.4.1 Android 发布包获取，并校验固定 SHA-256。
-- **本分支原有的语音/AIDL 与剪贴板改动**仍来自本 fork；参见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。
-
-构建说明、许可证细节及名称/logo 待确认项：[docs/qingjian/README.md](docs/qingjian/README.md)、[docs/qingjian/UPSTREAM.md](docs/qingjian/UPSTREAM.md)、[docs/qingjian/LICENSES.md](docs/qingjian/LICENSES.md)。
-
 ## 下载
 
 [<img src="https://github.com/rubenpgrady/get-it-on-github/raw/refs/heads/main/get-it-on-github.png" alt="Git it on GitHub" width="207" height="80">](https://github.com/fcitx5-android/fcitx5-android/releases/latest)
@@ -108,7 +94,6 @@
 - 符号与 Emoji 选择器
 - 插件系统，可从其他已安装的 APK 加载附加组件
 - 使用物理键盘时显示悬浮候选词面板
-- 内置青简本地引擎与含章·通变 / 知意模型，支持全拼与双拼（参见 [docs/qingjian/README.md](docs/qingjian/README.md)）
 
 ### 计划中的功能
 

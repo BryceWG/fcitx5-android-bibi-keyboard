@@ -41,7 +41,6 @@ public:
     void deactivateInputContext(int uid);
     [[nodiscard]] InputContext *activeInputContext() const;
     void setCapabilityFlags(uint64_t flag);
-    void setSurroundingText(const std::string &text, uint32_t cursor, uint32_t anchor);
     std::vector<CandidateEntity> getCandidates(int offset, int limit);
     std::vector<CandidateActionEntity> getCandidateActions(int idx);
     void triggerCandidateAction(int idx, int actionIdx);
@@ -74,7 +73,6 @@ private:
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, activeInputContext);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, deactivateInputContext);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, setCapabilityFlags);
-    FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, setSurroundingText);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, getCandidates);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, getCandidateActions);
     FCITX_ADDON_EXPORT_FUNCTION(AndroidFrontend, triggerCandidateAction);
