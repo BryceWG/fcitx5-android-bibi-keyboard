@@ -56,7 +56,9 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Validate release scripts
-        run: python3 scripts/test_auto_release.py
+        run: |
+          python3 scripts/test_auto_release.py
+          python3 -m unittest discover -s scripts -p 'test_check_qingjian_apk.py'
 
       - name: Qingjian bridge tests
         run: cargo test --manifest-path lib/qingjian/rust/Cargo.toml

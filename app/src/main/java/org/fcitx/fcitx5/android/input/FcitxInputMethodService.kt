@@ -64,6 +64,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.qingjian.QingjianInputMethodPolicy
 import org.fcitx.fcitx5.android.qingjian.QingjianInputMethods
 import org.fcitx.fcitx5.android.qingjian.QingjianModelStore
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
@@ -239,10 +240,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * to Pinyin before this addon was available.
      */
     private fun ensureQingjianInputMethodForSelectedModel() {
-        if (QingjianModelStore.readSelection(QingjianModelStore.userDir(this)) == null) return
+        val modelSelected = QingjianModelStore.readSelection(QingjianModelStore.userDir(this)) != null
+        if (!modelSelected) return
         postFcitxJob {
-            if (inputMethodEntryCached.uniqueName != QingjianInputMethods.QINGJIAN &&
-                !ensureInputMethod(QingjianInputMethods.QINGJIAN)
+            val current = currentIme().uniqueName
+            if (!QingjianInputMethodPolicy.shouldActivate(current, modelSelected)) {
+                return@postFcitxJob
+            }
+            if (ensureInputMethod(QingjianInputMethods.QINGJIAN) ==
+                QingjianInputMethodPolicy.FAILED
             ) {
                 Timber.w("Failed to switch to the Qingjian input method")
             }

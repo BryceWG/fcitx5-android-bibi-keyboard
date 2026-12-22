@@ -10,6 +10,10 @@ class QingjianInputMethodConfigTest {
     fun qingjianAddonLoadsAtStartupAndIsDefaultForChinese() {
         val addon = File("../lib/qingjian/src/main/cpp/data/addon/qingjian.conf").readText()
         assertTrue("青简 addon must load without being referenced by an existing profile", addon.contains("OnDemand=False"))
+        assertTrue(
+            "Android loader resolves Library + .so; qingjian must point at libqingjian.so",
+            addon.lineSequence().any { it.trim() == "Library=libqingjian" },
+        )
         val inputMethod = File("../lib/qingjian/src/main/cpp/data/inputmethod/qingjian.conf").readText()
         assertTrue(inputMethod.contains("Addon=qingjian"))
         val build = File("build.gradle.kts").readText()

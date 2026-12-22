@@ -7,4 +7,5 @@ package org.fcitx.fcitx5.android.qingjian
 object QingjianInputMethods {
     /** Addon/input method name in fcitx5 (`inputmethod/qingjian.conf`). */
     const val QINGJIAN = "qingjian"
+    const val PINYIN = "pinyin"
 }

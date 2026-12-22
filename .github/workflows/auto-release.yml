@@ -94,6 +94,13 @@ jobs:
           fi
           cp "$APK" "dist-release/Fcitx5-BibiKeyboard-${{ steps.plan.outputs.version }}-test-arm64-v8a.apk"
 
+      - name: Verify Qingjian addon resolution
+        if: steps.plan.outputs.released == 'true'
+        run: |
+          APK=$(find dist-release -maxdepth 1 -name '*.apk' -type f | head -n 1)
+          test -n "$APK"
+          python3 scripts/check_qingjian_apk.py "$APK" --abi arm64-v8a
+
       - name: Commit release metadata
         if: steps.plan.outputs.released == 'true'
         run: |

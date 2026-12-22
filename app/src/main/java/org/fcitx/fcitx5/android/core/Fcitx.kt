@@ -117,7 +117,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
     override suspend fun toggleIme() = withFcitxContext { toggleInputMethod() }
     override suspend fun activateIme(ime: String) = withFcitxContext { setInputMethod(ime) }
-    override suspend fun ensureInputMethod(ime: String): Boolean =
+    override suspend fun ensureInputMethod(ime: String): Int =
         withFcitxContext { ensureInputMethodNative(ime) }
     override suspend fun enumerateIme(forward: Boolean) =
         withFcitxContext { nextInputMethod(forward) }
@@ -305,7 +305,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         external fun setInputMethod(ime: String)
 
         @JvmStatic
-        external fun ensureInputMethodNative(ime: String): Boolean
+        external fun ensureInputMethodNative(ime: String): Int
 
         @JvmStatic
         external fun availableInputMethods(): Array<InputMethodEntry>?
