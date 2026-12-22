@@ -8,6 +8,14 @@ commits and stored under `docs/releases/`.
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-22
+
+### Fixed
+- activate the Qingjian input method when a model is selected ([942d5b3](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/942d5b3303396604d9c960eb58660d6012d770d2))
+
+### Tests
+- assert real zhiyi first-candidate rerank ([62df4ec](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/commit/62df4ec59f16564857205e4880e4bd020d4fdecf))
+
 ## [0.5.5] - 2026-12-21
 
 ### Fixed
