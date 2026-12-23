@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Source gate: fail if an Android manifest requests network permissions.
 
-The keyboard must work fully offline, so no Android manifest may declare
-INTERNET or any other connectivity-related permission. This reads source XML
-manifests, not APKs; pass a merged manifest path if one is available.
+The keyboard must work fully offline, so no Android manifest may request
+INTERNET or any other connectivity/LAN-related permission. This reads source
+XML manifests, not APKs; pass merged manifest paths when they are available.
+
+Declarations marked with tools:node="remove" are manifest-merger removal
+directives, not requests, so they are ignored. Only the element carrying the
+remove directive is ignored: a real declaration of the same permission in the
+same or another manifest is still reported.
 """
 
 from __future__ import annotations
@@ -16,14 +21,37 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = REPO_ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
-PERMISSION_TAGS = frozenset({"uses-permission", "uses-permission-sdk-23"})
+TOOLS_NS = "http://schemas.android.com/tools"
+TOOLS_NODE_ATTR = f"{{{TOOLS_NS}}}node"
+PERMISSION_TAGS = frozenset(
+    {
+        "uses-permission",
+        "uses-permission-sdk-23",
+        "uses-permission-sdk-m",
+    }
+)
+# Keep in sync with scripts/check_apk_permissions.py; the test suite asserts
+# that both gates share exactly the same set.
 BANNED_PERMISSIONS = frozenset(
     {
+        # Sockets and network state.
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
-        "android.permission.ACCESS_WIFI_STATE",
         "android.permission.CHANGE_NETWORK_STATE",
+        # Wi-Fi, multicast and local-network discovery/access.
+        "android.permission.ACCESS_WIFI_STATE",
         "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.NEARBY_WIFI_DEVICES",
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.LOCAL_MAC_ADDRESS",
+        "android.permission.MANAGE_WIFI_INTERFACES",
+        "android.permission.MANAGE_WIFI_NETWORK_SELECTION",
+        "android.permission.OVERRIDE_WIFI_CONFIG",
+        "android.permission.CONFIGURE_WIFI_DISPLAY",
+        # Telephony/VPN and background download machinery.
+        "android.permission.USE_SIP",
+        "android.permission.BIND_VPN_SERVICE",
         "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
     }
 )
@@ -48,6 +76,10 @@ def collect_permissions(path: Path) -> set[str]:
         tag = element.tag.rsplit("}", 1)[-1]
         if tag not in PERMISSION_TAGS:
             continue
+        node = element.get(TOOLS_NODE_ATTR)
+        if node is not None and node.strip().lower() == "remove":
+            # Removal directive for the manifest merger: not a request.
+            continue
         name = element.get(f"{{{ANDROID_NS}}}name") or element.get("name")
         if name:
             permissions.add(name.strip())
@@ -70,8 +102,10 @@ def resolve_manifests(positional: list[Path], flagged: list[Path]) -> list[Path]
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Fail if an Android manifest requests network permissions "
-            "(INTERNET, network/wifi state, download notifications)."
+            "Fail if an Android manifest requests network or LAN permissions "
+            "(INTERNET, network/Wi-Fi state, local network, SIP, Wi-Fi display, "
+            "VPN, download notifications). tools:node=\"remove\" declarations "
+            "are treated as merger removals, not requests."
         )
     )
     parser.add_argument(

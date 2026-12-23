@@ -56,11 +56,29 @@ jobs:
       - name: Validate Android permission gate
         run: python3 scripts/test_check_android_permissions.py
 
+      - name: Validate APK permission gate
+        run: python3 scripts/test_check_apk_permissions.py
+
       - name: Validate pinyin asset scripts
         run: python3 scripts/test_pinyin_assets.py
 
-      - name: Check Android manifest has no network permissions
-        run: python3 scripts/check_android_permissions.py
+      - name: Validate qingjian dictionary converter
+        run: python3 scripts/test_convert_qingjian_tsv.py
+
+      - name: Validate pinyin fixed-set benchmark
+        run: python3 scripts/test_pinyin_benchmark.py
+
+      - name: Check Android manifests have no network permissions
+        run: |
+          mapfile -t manifests < <(
+            find app lib plugin -name AndroidManifest.xml \
+              -not -path '*/build/*' -not -path '*/third_party/*' | sort
+          )
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "error: no source AndroidManifest.xml files found" >&2
+            exit 1
+          fi
+          python3 scripts/check_android_permissions.py "${manifests[@]}"
 
       - name: Unit tests
         # ThemeSerializationTest.version2 is a pre-existing baseline failure

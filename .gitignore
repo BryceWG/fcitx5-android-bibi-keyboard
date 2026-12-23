@@ -1,6 +1,20 @@
 # Module :app
 # Installed data
 /app/src/main/assets/usr/
+# The Qingjian libime dictionary and its license are hand-checked-in source
+# assets, not installed data. Git cannot re-include a file under an ignored
+# parent directory, so every parent on the path is unignored explicitly and
+# its other entries stay ignored.
+!/app/src/main/assets/usr/
+/app/src/main/assets/usr/*
+!/app/src/main/assets/usr/share/
+/app/src/main/assets/usr/share/*
+!/app/src/main/assets/usr/share/fcitx5/
+/app/src/main/assets/usr/share/fcitx5/*
+!/app/src/main/assets/usr/share/fcitx5/pinyin/
+/app/src/main/assets/usr/share/fcitx5/pinyin/*
+!/app/src/main/assets/usr/share/fcitx5/pinyin/dictionaries/
+!/app/src/main/assets/usr/share/fcitx5/pinyin/dictionaries/*
 # Generated asset descriptor
 /app/src/main/assets/descriptor.json
 
