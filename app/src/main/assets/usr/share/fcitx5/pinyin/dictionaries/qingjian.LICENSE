@@ -7,10 +7,62 @@ Source: https://github.com/qingjian-team/qingjian-dicts
 License: MIT AND Unicode-3.0 AND CC-BY-SA-4.0 AND GPL-3.0-or-later
 Attribution: 青简、toolsfox、luo jiyin、YIMING LI
 
+Source container (lib/qingjian/data/dict.qj, not committed):
+  SHA-256: 34bfe8eba2f40a9ccb338c631c0337105d1392daa626f511e52c8459c831cd7e
+  Entries: 344,882
+  Generator: qingjian-dict-convert 0.1.1
+  TSV export SHA-256 (write_tsv format, not committed):
+  e5364f73f4c7a6f098ea9550e746326fe26021013e4ecd7affeff0d9f72bb4a1
+
 Source entries: 344,882
 Converted entries: 344,871
-Skipped entries: 11 (single Latin-letter pinyin such as B股 b'gu; libime rejects
-these as invalid pinyin syllables during libime_pinyindict conversion).
+Skipped entries: 11 (single lowercase Latin-letter pinyin syllables such as
+B股 b'gu; libime rejects them as invalid pinyin syllables):
+  B股, B站, C盘, D盘, F盘, G盘, H股, T台, T恤, X光, X射线
 
-Conversion: qingjian-dictionary Dictionary::write_tsv -> libime text
-(`词 pin'yin 0.0`) -> libime_pinyindict.
+Weight mode: zero
+This is the default: every weight is 0.0, matching the v0.4.1 baseline. The
+bundled dictionary is the zero-weight conversion and is byte-for-byte
+identical to the v0.4.1 asset
+(SHA-256 21d33ad09cfe156965c482b70d82578fe2e383f3583c52ffd88061844d31f712).
+
+Experimental mode: log
+weight = -ln(freq + 1), rounded to 6 decimal places (frequency 0 is written
+as 0.0). libime adds this dictionary cost to the language-model score, so a
+higher-frequency word gets a lower (more negative) cost. Fixed-set A/B
+evaluation found the full log weighting regressed typo correction: the early
+typo build scored 53/57/0.8283 (zero) vs 53/56/0.8232 (log), and the final typo
+build with the bundled zero dictionary scored 55/58/0.8535. Log mode is
+therefore opt-in only via --weight-mode log and is not used by the bundled asset.
+An experimental log rebuild (not shipped) had SHA-256
+a889aa9b8ab0c8ee2989c4c04b21ffaa3a527f7dbe90f7bbe0514028785bf553.
+
+Conversion:
+  1. python3 scripts/convert_qingjian_tsv.py <dict.tsv> <qingjian.txt>
+     (defaults to --weight-mode zero; add --weight-mode log for experiments)
+  2. libime_pinyindict <qingjian.txt> qingjian.dict
+The converter drops tone digits, joins syllables with ', skips entries with
+pinyin syllables not accepted by libime, merges duplicate (word, pinyin) rows
+by highest frequency, and escapes word text like libime's escapeForValue.
+
+Converted dictionary:
+  File: app/src/main/assets/usr/share/fcitx5/pinyin/dictionaries/qingjian.dict
+  SHA-256: 21d33ad09cfe156965c482b70d82578fe2e383f3583c52ffd88061844d31f712
+  Entries: 344,871
+  Binary format: libime pinyin dictionary, generated with libime_pinyindict
+  1.1.10 (system package), verified by loading the asset into libime_pinyindict
+  and dumping it back to text. The binary header magic/version is unchanged
+  from v0.4.1 (0x000fc613 / 0x2).
+
+Full license texts and provenance:
+  - Upstream dictionary source and provenance:
+    https://github.com/qingjian-team/qingjian-dicts
+  - Upstream project and data source notes:
+    https://github.com/qingjian-team/qingjian
+    https://github.com/qingjian-team/qingjian/blob/main/LICENSE
+  - GPL-3.0-or-later: https://www.gnu.org/licenses/gpl-3.0.txt
+  - Unicode License v3: https://www.unicode.org/license.txt
+  - CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+  - MIT: https://opensource.org/license/mit
+  Detailed provenance, entry accounting and regeneration steps:
+  docs/qingjian-dictionary.md
