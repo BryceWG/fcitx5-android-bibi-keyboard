@@ -203,13 +203,25 @@ def nearest_tag(prefix: str = "v", version_line: str | None = None) -> str | Non
 
 
 def version_commit_baseline(version_file: str) -> str | None:
-    """Return the newest commit that touched VERSION for a release line.
+    """Return the commit that introduced the current release line.
 
-    A rollback (or any manual VERSION reset) is the start of the current
-    release line, so commits that predate it must not be counted again.
+    Walk the first-parent VERSION history and pick the newest commit whose
+    normalized VERSION differs from its first parent. A rollback to 0.4.0
+    after 0.5.x history is such a change; a whitespace-only edit is not, so
+    it cannot truncate earlier commits from the release notes.
     """
-    out = run_git("log", "-1", "--format=%H", "--", version_file, check=False)
-    return out.strip() or None
+    out = run_git(
+        "log", "--first-parent", "--format=%H", "--", version_file, check=False
+    )
+    for commit in out.splitlines():
+        commit = commit.strip()
+        if not commit:
+            continue
+        current = run_git("show", f"{commit}:{version_file}", check=False).strip()
+        parent = run_git("show", f"{commit}^1:{version_file}", check=False).strip()
+        if current != parent:
+            return commit
+    return None
 
 
 BUMP_CEILINGS = {"patch": 1, "minor": 2, "major": 3}
@@ -334,16 +346,25 @@ def plan(config: dict, date: str) -> dict | None:
         raise SystemExit(f"invalid {config['versionFile']} contents: {current!r}")
     prefix = config.get("tagPrefix", "v")
     version_line = config.get("versionLine")
+    wanted = version_line.strip().lstrip("vV") if version_line else None
     repo = config["repository"]
+    if version_line:
+        if not current:
+            raise SystemExit(
+                f"{config['versionFile']} is required when versionLine is configured"
+            )
+        if _version_line(current) != wanted:
+            raise SystemExit(
+                f"{config['versionFile']} {current!r} is outside versionLine {version_line!r}"
+            )
+
     release_tag = latest_release_tag(prefix, version_line)
-    if release_tag:
-        base_tag = release_tag
-        base_version = release_tag[len(prefix):]
-        if version_line:
-            commit_base = version_commit_baseline(config["versionFile"])
-            commit_since = commit_base or base_tag
-        else:
-            commit_since = base_tag
+    if version_line:
+        commit_since = version_commit_baseline(config["versionFile"])
+        if not commit_since:
+            raise SystemExit(
+                f"cannot determine the commit that introduced versionLine {version_line!r}"
+            )
         commits = commits_since(commit_since)
         bump = compute_bump(commits)
         if bump == 0:
@@ -352,15 +373,38 @@ def plan(config: dict, date: str) -> dict | None:
         ceiling = bump_ceiling_for(config)
         if ceiling is not None:
             bump = min(bump, ceiling)
-        if version_line:
-            wanted = version_line.strip().lstrip("vV")
+        if release_tag:
+            base_tag = release_tag
+            base_version = release_tag[len(prefix):]
             while bump > 1 and _version_line(apply_bump(base_version, bump)) != wanted:
                 bump -= 1
+            computed = apply_bump(base_version, bump)
+            new_version = max(current, computed, key=parse_semver)
+            reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
+        else:
+            base_tag = None
+            # A release line with no prior tag starts at the current VERSION;
+            # do not scan unrelated history from other lines.
+            new_version = current
+            reason = f"first release on {version_line} line (base {commit_since})"
+        if _version_line(new_version) != wanted:
+            raise SystemExit(
+                f"planned version {new_version} is outside versionLine {version_line!r}; "
+                f"check {config['versionFile']!r} and release-config.json"
+            )
+    elif release_tag:
+        base_tag = release_tag
+        base_version = release_tag[len(prefix):]
+        commits = commits_since(base_tag)
+        bump = compute_bump(commits)
+        if bump == 0:
+            print(f"no release: no feat/fix/breaking commits since {base_tag}")
+            return None
         computed = apply_bump(base_version, bump)
         new_version = current if current and parse_semver(current) > parse_semver(computed) else computed
         reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
     else:
-        base_tag = nearest_tag(prefix, version_line)
+        base_tag = nearest_tag(prefix)
         commits = commits_since(base_tag)
         bump = compute_bump(commits)
         if bump == 0:

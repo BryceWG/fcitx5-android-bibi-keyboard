@@ -258,6 +258,90 @@ class ReleaseLineHistoryTests(unittest.TestCase):
         self.assertEqual(subjects, ["feat: add 0.4 line feature"])
         self.assertNotIn("0.5", result["notes"])
 
+    def test_plan_rejects_version_outside_configured_line(self):
+        config = {
+            "repository": "example/repo",
+            "versionFile": "VERSION",
+            "changelogFile": "CHANGELOG.md",
+            "releasesDir": "docs/releases",
+            "buildFile": None,
+            "tagPrefix": "v",
+            "versionLine": "0.4",
+            "bumpCeiling": "patch",
+        }
+        with (
+            mock.patch.object(auto_release, "merged_release_tags", return_value=["v0.4.0", "v0.5.7"]),
+            mock.patch.object(auto_release, "read_version", return_value="0.5.0"),
+            mock.patch.object(auto_release, "commits_since", return_value=[commit("fix: something")]),
+        ):
+            with self.assertRaises(SystemExit):
+                auto_release.plan(config, "2026-12-23")
+
+    def test_no_same_line_tag_does_not_scan_other_line_history(self):
+        self._commit(
+            "chore: baseline v0.4.0",
+            {"VERSION": "0.4.0\n", "src.txt": "base\n"},
+        )
+        self._commit("feat: add 0.5 feature", {"src.txt": "feature\n"})
+        self._commit("chore(release): v0.5.0", {"VERSION": "0.5.0\n"})
+        self._git("tag", "v0.5.0")
+        self._commit(
+            "chore: restore v0.4.0 baseline on master",
+            {"VERSION": "0.4.0\n", "src.txt": "base\n"},
+        )
+        self._commit("fix: add 0.4 line fix", {"new.txt": "new\n"})
+
+        config = {
+            "repository": "example/repo",
+            "versionFile": "VERSION",
+            "changelogFile": "CHANGELOG.md",
+            "releasesDir": "docs/releases",
+            "buildFile": None,
+            "tagPrefix": "v",
+            "versionLine": "0.4",
+            "bumpCeiling": "patch",
+        }
+        with mock.patch.object(auto_release, "ROOT", self.repo):
+            result = auto_release.plan(config, "2026-12-23")
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["base_tag"], None)
+        self.assertEqual(result["version"], "0.4.0")
+        self.assertNotIn("0.5", result["notes"])
+        self.assertEqual(
+            [c["subject"] for c in result["commits"]],
+            ["fix: add 0.4 line fix"],
+        )
+
+    def test_unrelated_version_edit_does_not_hide_earlier_commits(self):
+        self._commit(
+            "chore: baseline v0.4.0",
+            {"VERSION": "0.4.0\n", "src.txt": "base\n"},
+        )
+        self._git("tag", "v0.4.0")
+        self._commit("fix: earlier fix on 0.4 line", {"src.txt": "fixed\n"})
+        self._commit("chore: touch VERSION whitespace", {"VERSION": "0.4.0 \n"})
+
+        config = {
+            "repository": "example/repo",
+            "versionFile": "VERSION",
+            "changelogFile": "CHANGELOG.md",
+            "releasesDir": "docs/releases",
+            "buildFile": None,
+            "tagPrefix": "v",
+            "versionLine": "0.4",
+            "bumpCeiling": "patch",
+        }
+        with mock.patch.object(auto_release, "ROOT", self.repo):
+            result = auto_release.plan(config, "2026-12-23")
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result["version"], "0.4.1")
+        self.assertEqual(
+            [c["subject"] for c in result["commits"]],
+            ["chore: touch VERSION whitespace", "fix: earlier fix on 0.4 line"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
