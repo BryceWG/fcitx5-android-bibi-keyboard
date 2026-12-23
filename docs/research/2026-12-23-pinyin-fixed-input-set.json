@@ -1,0 +1,1102 @@
+{
+  "schema_version": 1,
+  "name": "qingjian-pinyin-fixed-input-set",
+  "created": "2026-12-23",
+  "split": "dev",
+  "baseline_release": "0.4.1",
+  "target_release": "0.4.2",
+  "description": "Fcitx5 Pinyin 0.4.2 固定输入集（dev）：覆盖精确词、多敲/重复字母、漏敲、换位、邻键、模糊音、反例/歧义与长尾词。用于离线评测与回归；held-out 输入不放入本文件。",
+  "input_domain": "lowercase ASCII a-z with single apostrophes as syllable separators",
+  "categories": {
+    "exact": "精确词/合法完整拼音：Top-1 应为目标词，用作回归基线。",
+    "repeat_delete": "多敲/重复字母：删除一个（或两个）多余字母后得到目标拼音。",
+    "omission": "漏敲：缺少一个字母后得到目标拼音。",
+    "transposition": "换位：相邻字母交换后得到目标拼音。",
+    "neighbor_key": "QWERTY 邻键误触：一个字母被相邻键替代。",
+    "fuzzy": "模糊音：需要 libime fuzzy flag 才能匹配；required_fuzzy_flags 标注所需 flag。",
+    "negative": "反例/歧义：合法拼音、合法简拼、英文或显式分段边界，必须不误纠（must_not_miscorrect=true）。",
+    "long_tail": "长尾词、领域词与青简独有短语：测量低频词覆盖与排序稳定性。",
+    "substitution": "单字母替换：非邻键替换（元音↔元音等高 cost 路径），首轮作为实验/扩展覆盖。"
+  },
+  "held_out": {
+    "status": "reserved",
+    "policy": "held-out 使用与 cases[] 完全相同的 schema，split 设为 heldout，另存于仓库外的私有文件或发布前单独收集；不得参与调参/阈值选择，只用于 0.4.2 验收。",
+    "schema": "same as cases[]; top-level split='heldout'",
+    "suggested_size": "至少 20 条，类别比例与 dev 接近，包含未见过的重复字母、漏敲、换位、邻键、模糊音、反例与长尾词。",
+    "categories": [
+      "exact",
+      "repeat_delete",
+      "omission",
+      "transposition",
+      "neighbor_key",
+      "fuzzy",
+      "negative",
+      "long_tail",
+      "substitution"
+    ]
+  },
+  "scoring_notes": {
+    "top_k": 5,
+    "ranking": "candidates 去重后，首个命中 expected 的 1-based 排名用于 Top-1/Top-5/MRR@5；MRR 按完整列表计算。",
+    "guardrail": "must_not_miscorrect=true 的条目要求 Top-1 命中 expected（或按 expect_passthrough 保持原样），且 Top-5 不得出现 forbidden；否则计入误纠报告。",
+    "latency": "宿主 harness 的计时：last_key_ms（末键解码，首候选近似）、candidates_ms（完整候选列表物化）、final_response_ms（二者之和）、total_ms（全键入+候选列表）。"
+  },
+  "cases": [
+    {
+      "id": "exact-aishangni",
+      "input": "aishangni",
+      "category": "exact",
+      "expected": [
+        "爱上你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；精确拼音 ai'shang'ni。"
+    },
+    {
+      "id": "exact-kaifa",
+      "input": "kaifa",
+      "category": "exact",
+      "expected": [
+        "开发"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；精确拼音 kai'fa。"
+    },
+    {
+      "id": "exact-zuoshangjiao",
+      "input": "zuoshangjiao",
+      "category": "exact",
+      "expected": [
+        "左上角"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；精确拼音 zuo'shang'jiao。"
+    },
+    {
+      "id": "exact-zuozuoye",
+      "input": "zuozuoye",
+      "category": "exact",
+      "expected": [
+        "做作业"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；精确拼音 zuo'zuo'ye。"
+    },
+    {
+      "id": "exact-woshizhongguoren",
+      "input": "woshizhongguoren",
+      "category": "exact",
+      "expected": [
+        "我是中国人"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "long-input"
+      ],
+      "notes": "长输入精确句，用于观察延迟与整句解码。"
+    },
+    {
+      "id": "exact-nihao",
+      "input": "nihao",
+      "category": "exact",
+      "expected": [
+        "你好"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "minimal-pair-with-repeat-nihaoo"
+      ],
+      "notes": "常用精确词，也是 nihaoo 的最小对照。"
+    },
+    {
+      "id": "exact-woaini",
+      "input": "woaini",
+      "category": "exact",
+      "expected": [
+        "我爱你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "minimal-pair-with-repeat-woainni"
+      ],
+      "notes": "精确拼音 wo'ai'ni，也是 woainni 的最小对照。"
+    },
+    {
+      "id": "exact-zhoujielun",
+      "input": "zhoujielun",
+      "category": "exact",
+      "expected": [
+        "周杰伦"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "name"
+      ],
+      "notes": "人名/专名精确输入。"
+    },
+    {
+      "id": "exact-qukuailian",
+      "input": "qukuailian",
+      "category": "exact",
+      "expected": [
+        "区块链"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "domain"
+      ],
+      "notes": "领域词样本；青简与内置 sc.dict 均收录。"
+    },
+    {
+      "id": "exact-xiexie",
+      "input": "xiexie",
+      "category": "exact",
+      "expected": [
+        "谢谢"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "叠字常用词，也是 xiexiee 的最小对照。"
+    },
+    {
+      "id": "exact-womende",
+      "input": "womende",
+      "category": "exact",
+      "expected": [
+        "我们的"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "minimal-pair-with-negative-womend"
+      ],
+      "notes": "精确拼音 wo'men'de，也是 womend 的合法完整对照。"
+    },
+    {
+      "id": "exact-shangni",
+      "input": "shangni",
+      "category": "exact",
+      "expected": [
+        "上你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "minimal-pair-with-repeat-shangnni"
+      ],
+      "notes": "合法拼音 shang'ni，也是 shangnni 的最小对照。"
+    },
+    {
+      "id": "exact-jintian",
+      "input": "jintian",
+      "category": "exact",
+      "expected": [
+        "今天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "minimal-pair-with-repeat-jintiann"
+      ],
+      "notes": "精确拼音 jin'tian，也是 jintiann 的最小对照。"
+    },
+    {
+      "id": "repeat-aishangnni",
+      "input": "aishangnni",
+      "category": "repeat_delete",
+      "expected": [
+        "爱上你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；nni 多一个 n，应删除为 ai'shang'ni。"
+    },
+    {
+      "id": "repeat-woainni",
+      "input": "woainni",
+      "category": "repeat_delete",
+      "expected": [
+        "我爱你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "nni 多一个 n，应删除为 wo'ai'ni。"
+    },
+    {
+      "id": "repeat-nihooma",
+      "input": "nihooma",
+      "category": "substitution",
+      "expected": [
+        "你好吗"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "nihooma 的目标是 ni'hao'ma；hoo→hao 为单字母元音替换（非邻键），不是多删 o。原计划误标为重复删除，2026-12-23 修正。"
+    },
+    {
+      "id": "repeat-nihaoo",
+      "input": "nihaoo",
+      "category": "repeat_delete",
+      "expected": [
+        "你好"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "末尾多敲 o；注意基线会解析成「你好哦」。"
+    },
+    {
+      "id": "repeat-zhongguoo",
+      "input": "zhongguoo",
+      "category": "repeat_delete",
+      "expected": [
+        "中国"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "末尾多敲 o；注意基线会解析成「中国区/中国哦」。"
+    },
+    {
+      "id": "repeat-zaijiaan",
+      "input": "zaijiaan",
+      "category": "repeat_delete",
+      "expected": [
+        "再见"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "jian 中多敲 a，应删除为 zai'jian。"
+    },
+    {
+      "id": "repeat-mingtiian",
+      "input": "mingtiian",
+      "category": "repeat_delete",
+      "expected": [
+        "明天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "tian 中多敲 i，应删除为 ming'tian。"
+    },
+    {
+      "id": "repeat-jintiann",
+      "input": "jintiann",
+      "category": "repeat_delete",
+      "expected": [
+        "今天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "末尾多敲 n；与 exact-jintian 构成最小对照。"
+    },
+    {
+      "id": "repeat-shangnni",
+      "input": "shangnni",
+      "category": "repeat_delete",
+      "expected": [
+        "上你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例 shangnni；删除 n 后为 shang'ni，与 exact-shangni 对照。"
+    },
+    {
+      "id": "repeat-aishangnnni",
+      "input": "aishangnnni",
+      "category": "repeat_delete",
+      "expected": [
+        "爱上你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "连续多敲两个 n；仍应折叠到 ai'shang'ni。"
+    },
+    {
+      "id": "omission-zhonguo",
+      "input": "zhonguo",
+      "category": "omission",
+      "expected": [
+        "中国"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；guo 漏 g。"
+    },
+    {
+      "id": "omission-beijin",
+      "input": "beijin",
+      "category": "omission",
+      "expected": [
+        "北京"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "known-limitation"
+      ],
+      "notes": "合法拼音边界：beijin 本身可解析为「北进」；首轮只对严格非法输入做插入纠错，故保留北进，作为已知限制而非护栏。"
+    },
+    {
+      "id": "omission-jintia",
+      "input": "jintia",
+      "category": "omission",
+      "expected": [
+        "今天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "tian 漏 n。"
+    },
+    {
+      "id": "omission-shng",
+      "input": "shng",
+      "category": "omission",
+      "expected": [
+        "生",
+        "上"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example",
+        "context-dependent"
+      ],
+      "notes": "计划示例；极短简拼，依赖上下文，预期「生/上」，不应作为唯一验收门槛。"
+    },
+    {
+      "id": "transposition-woxiagnqu",
+      "input": "woxiagnqu",
+      "category": "transposition",
+      "expected": [
+        "我想去"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；xiagn → xiang。"
+    },
+    {
+      "id": "transposition-mingtain",
+      "input": "mingtain",
+      "category": "transposition",
+      "expected": [
+        "明天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；tain → tian。"
+    },
+    {
+      "id": "transposition-mignti",
+      "input": "mignti",
+      "category": "transposition",
+      "expected": [
+        "命题"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；mignti → mingti。"
+    },
+    {
+      "id": "transposition-womne",
+      "input": "womne",
+      "category": "transposition",
+      "expected": [
+        "我们"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "men → mne 相邻换位。"
+    },
+    {
+      "id": "transposition-nihoa",
+      "input": "nihoa",
+      "category": "transposition",
+      "expected": [
+        "你好"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "hao → hoa 相邻换位。"
+    },
+    {
+      "id": "neighbor-womem",
+      "input": "womem",
+      "category": "neighbor_key",
+      "expected": [
+        "我们"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "n 被邻键 m 替代。"
+    },
+    {
+      "id": "neighbor-woaimi",
+      "input": "woaimi",
+      "category": "neighbor_key",
+      "expected": [
+        "我爱你"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "n 被邻键 m 替代。"
+    },
+    {
+      "id": "neighbor-zhonggup",
+      "input": "zhonggup",
+      "category": "neighbor_key",
+      "expected": [
+        "中国"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "o 被邻键 p 替代。"
+    },
+    {
+      "id": "neighbor-mingtiam",
+      "input": "mingtiam",
+      "category": "neighbor_key",
+      "expected": [
+        "明天"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [],
+      "notes": "n 被邻键 m 替代。"
+    },
+    {
+      "id": "fuzzy-lenjing",
+      "input": "lenjing",
+      "category": "fuzzy",
+      "expected": [
+        "冷静"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "EN_ENG"
+      ],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；en/eng → leng'jing。"
+    },
+    {
+      "id": "fuzzy-dinwei",
+      "input": "dinwei",
+      "category": "fuzzy",
+      "expected": [
+        "定位"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "IN_ING"
+      ],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；libime CommonTypo 已包含 din→ding，按 Android 默认配置基线 Top-1 已是定位；保留作回归。"
+    },
+    {
+      "id": "fuzzy-zuangtai",
+      "input": "zuangtai",
+      "category": "fuzzy",
+      "expected": [
+        "状态"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "Z_ZH"
+      ],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；zhuang'tai → zuang'tai，需要 Z_ZH。"
+    },
+    {
+      "id": "fuzzy-kaiha",
+      "input": "kaiha",
+      "category": "fuzzy",
+      "expected": [
+        "开发"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "F_H"
+      ],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "计划示例；kai'fa → kai'ha，需要 F_H。"
+    },
+    {
+      "id": "fuzzy-sijie",
+      "input": "sijie",
+      "category": "fuzzy",
+      "expected": [
+        "世界"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "S_SH"
+      ],
+      "tags": [],
+      "notes": "shi'jie → si'jie，需要 S_SH。"
+    },
+    {
+      "id": "fuzzy-cangcheng",
+      "input": "cangcheng",
+      "category": "fuzzy",
+      "expected": [
+        "长城"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "C_CH"
+      ],
+      "tags": [],
+      "notes": "chang'cheng → cang'cheng，需要 C_CH。"
+    },
+    {
+      "id": "fuzzy-banman",
+      "input": "banman",
+      "category": "fuzzy",
+      "expected": [
+        "帮忙"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "AN_ANG"
+      ],
+      "tags": [],
+      "notes": "bang'mang → ban'man，需要 AN_ANG。"
+    },
+    {
+      "id": "fuzzy-lengli",
+      "input": "lengli",
+      "category": "fuzzy",
+      "expected": [
+        "能力"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "L_N"
+      ],
+      "tags": [],
+      "notes": "neng'li → leng'li，需要 L_N。"
+    },
+    {
+      "id": "fuzzy-luse",
+      "input": "luse",
+      "category": "fuzzy",
+      "expected": [
+        "绿色"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "V_U"
+      ],
+      "tags": [],
+      "notes": "lv'se → lu'se，需要 V_U。"
+    },
+    {
+      "id": "fuzzy-jveding",
+      "input": "jveding",
+      "category": "fuzzy",
+      "expected": [
+        "决定"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [
+        "VE_UE"
+      ],
+      "tags": [],
+      "notes": "默认开启的 VE_UE；jue'ding 的 ü 写作 v。"
+    },
+    {
+      "id": "negative-jinni",
+      "input": "jinni",
+      "category": "negative",
+      "expected": [
+        "金妮"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [
+        "吉妮",
+        "吉尼"
+      ],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "nn 跨音节（jin'ni），不能折叠成 ji'ni 的「吉妮/吉尼」；基线 Top-1 金妮。"
+    },
+    {
+      "id": "negative-fannao",
+      "input": "fannao",
+      "category": "negative",
+      "expected": [
+        "烦恼"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "fan'nao 合法拼音，nn 跨音节；不能当作重复字母误删。"
+    },
+    {
+      "id": "negative-nhao",
+      "input": "nhao",
+      "category": "negative",
+      "expected": [
+        "你好"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [
+        "好"
+      ],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "合法简拼；不能把开头 n 当误敲删成 hao→好。基线 Top-1 你好。"
+    },
+    {
+      "id": "negative-womend",
+      "input": "womend",
+      "category": "negative",
+      "expected": [
+        "我们的"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "合法简拼/补全；不能因尾部 d 误纠成别的词。基线 Top-1 我们的。"
+    },
+    {
+      "id": "negative-hello",
+      "input": "hello",
+      "category": "negative",
+      "expected": [
+        "hello"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "informational",
+        "known-limitation",
+        "plan-example",
+        "strict-passthrough"
+      ],
+      "notes": "基线既有 Letter 模糊行为：Android 默认开启 Letter，hello 返回中文候选；本轮未改动，改为 informational，不计入 must_not_miscorrect 护栏。"
+    },
+    {
+      "id": "negative-shabi",
+      "input": "shabi",
+      "category": "negative",
+      "expected": [
+        "傻逼"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "合法拼音 sha'bi；原始精确候选优先，不能被纠正词压过。"
+    },
+    {
+      "id": "negative-xian",
+      "input": "xian",
+      "category": "negative",
+      "expected": [
+        "先",
+        "现",
+        "线",
+        "县",
+        "见",
+        "显",
+        "闲",
+        "险",
+        "贤",
+        "限"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "xian 是合法且多候选的拼音；不应被当作错音。西安是允许的 Inner 分段候选，故不列入 forbidden。"
+    },
+    {
+      "id": "negative-xian-apostrophe",
+      "input": "xi'an",
+      "category": "negative",
+      "expected": [
+        "西安"
+      ],
+      "must_not_miscorrect": true,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "plan-example"
+      ],
+      "notes": "显式分段边界 xi'an 必须解析为西安，Top-1 应为西安。"
+    },
+    {
+      "id": "longtail-taotie",
+      "input": "taotie",
+      "category": "long_tail",
+      "expected": [
+        "饕餮"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word"
+      ],
+      "notes": "生僻词 tao'tie。"
+    },
+    {
+      "id": "longtail-chimeiwangliang",
+      "input": "chimeiwangliang",
+      "category": "long_tail",
+      "expected": [
+        "魑魅魍魉"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word"
+      ],
+      "notes": "四字生僻成语。"
+    },
+    {
+      "id": "longtail-qianquan",
+      "input": "qianquan",
+      "category": "long_tail",
+      "expected": [
+        "缱绻"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word"
+      ],
+      "notes": "生僻词 qian'quan。"
+    },
+    {
+      "id": "longtail-xiehou",
+      "input": "xiehou",
+      "category": "long_tail",
+      "expected": [
+        "邂逅"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word"
+      ],
+      "notes": "低频词 xie'hou。"
+    },
+    {
+      "id": "longtail-yini",
+      "input": "yini",
+      "category": "long_tail",
+      "expected": [
+        "旖旎"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word"
+      ],
+      "notes": "生僻词 yi'ni。"
+    },
+    {
+      "id": "longtail-pianxian",
+      "input": "pianxian",
+      "category": "long_tail",
+      "expected": [
+        "翩跹",
+        "蹁跹"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "rare-word",
+        "ranking-sensitive"
+      ],
+      "notes": "生僻词 pian'xian；基线 Top-1 为「骗线」，目标词排第 2/3，用于观察词频权重对长尾排序的影响。"
+    },
+    {
+      "id": "longtail-jianchizhu",
+      "input": "jianchizhu",
+      "category": "long_tail",
+      "expected": [
+        "坚持住"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase"
+      ],
+      "notes": "青简独有短语 jian'chi'zhu（sc.dict 未收录）。"
+    },
+    {
+      "id": "longtail-gaosutongxin",
+      "input": "gaosutongxin",
+      "category": "long_tail",
+      "expected": [
+        "高速通信"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase"
+      ],
+      "notes": "青简独有短语 gao'su'tong'xin（领域词）。"
+    },
+    {
+      "id": "longtail-womenshishui",
+      "input": "womenshishui",
+      "category": "long_tail",
+      "expected": [
+        "我们是谁"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase"
+      ],
+      "notes": "青简独有短语 wo'men'shi'shui。"
+    },
+    {
+      "id": "longtail-gangtiechangcheng",
+      "input": "gangtiechangcheng",
+      "category": "long_tail",
+      "expected": [
+        "钢铁长城"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase"
+      ],
+      "notes": "青简独有短语 gang'tie'chang'cheng。"
+    },
+    {
+      "id": "longtail-zhongdengqiangdu",
+      "input": "zhongdengqiangdu",
+      "category": "long_tail",
+      "expected": [
+        "中等强度"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase"
+      ],
+      "notes": "青简独有短语 zhong'deng'qiang'du。"
+    },
+    {
+      "id": "longtail-ganzhemequ",
+      "input": "ganzhemequ",
+      "category": "long_tail",
+      "expected": [
+        "干什么去"
+      ],
+      "must_not_miscorrect": false,
+      "expect_passthrough": false,
+      "forbidden": [],
+      "required_fuzzy_flags": [],
+      "tags": [
+        "qingjian-only-phrase",
+        "ranking-sensitive"
+      ],
+      "notes": "青简独有短语 gan'shen'me'qu；基线 Top-1 为「敢这么去」，目标词未进 Top-5。"
+    }
+  ]
+}
