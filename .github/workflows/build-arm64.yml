@@ -63,10 +63,10 @@ jobs:
       - name: Check built APK has no network permissions
         run: |
           mapfile -t apks < <(
-            find app/build/outputs/apk/release -type f -name '*.apk' | sort
+            find app/build/outputs -type f -name '*.apk' | sort
           )
           if [ "${#apks[@]}" -eq 0 ]; then
-            echo "error: no release APK files found under app/build/outputs/apk/release" >&2
+            echo "error: no release APK files found under app/build/outputs" >&2
             exit 1
           fi
           python3 scripts/check_apk_permissions.py "${apks[@]}"
