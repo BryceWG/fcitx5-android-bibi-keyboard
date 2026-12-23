@@ -1,0 +1,16 @@
+Qingjian base dictionary (dict.qj) converted to libime pinyin dictionary format
+for Fcitx5 for Android.
+
+Name: 基础词库
+Version: 1.0.1
+Source: https://github.com/qingjian-team/qingjian-dicts
+License: MIT AND Unicode-3.0 AND CC-BY-SA-4.0 AND GPL-3.0-or-later
+Attribution: 青简、toolsfox、luo jiyin、YIMING LI
+
+Source entries: 344,882
+Converted entries: 344,871
+Skipped entries: 11 (single Latin-letter pinyin such as B股 b'gu; libime rejects
+these as invalid pinyin syllables during libime_pinyindict conversion).
+
+Conversion: qingjian-dictionary Dictionary::write_tsv -> libime text
+(`词 pin'yin 0.0`) -> libime_pinyindict.

@@ -4,5 +4,7 @@
   "changelogFile": "CHANGELOG.md",
   "releasesDir": "docs/releases",
   "buildFile": null,
-  "tagPrefix": "v"
+  "tagPrefix": "v",
+  "versionLine": "0.4",
+  "bumpCeiling": "patch"
 }

@@ -28,7 +28,7 @@ jobs:
           java-version: "17"
 
       - name: Setup Android environment
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Android NDK and CMake
         run: |
@@ -45,6 +45,12 @@ jobs:
       - name: Build arm64-v8a Release APK
         run: |
           ./gradlew :app:assembleRelease -Pandroid.injected.build.abi=arm64-v8a
+
+      - name: Check merged manifests have no network permissions
+        run: |
+          python3 scripts/check_android_permissions.py \
+            app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml \
+            app/build/intermediates/merged_manifests/release/processReleaseManifest/arm64-v8a/AndroidManifest.xml
 
       - name: Get commit info
         id: commit_info

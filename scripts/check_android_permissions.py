@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Source gate: fail if an Android manifest requests network permissions.
+
+The keyboard must work fully offline, so no Android manifest may declare
+INTERNET or any other connectivity-related permission. This reads source XML
+manifests, not APKs; pass a merged manifest path if one is available.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_MANIFEST = REPO_ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
+PERMISSION_TAGS = frozenset({"uses-permission", "uses-permission-sdk-23"})
+BANNED_PERMISSIONS = frozenset(
+    {
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_NETWORK_STATE",
+        "android.permission.CHANGE_WIFI_STATE",
+        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+    }
+)
+
+
+class ManifestError(Exception):
+    """Raised when a manifest cannot be read or parsed."""
+
+
+def collect_permissions(path: Path) -> set[str]:
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        raise ManifestError(f"invalid XML in {path}: {exc}") from exc
+    except OSError as exc:
+        raise ManifestError(f"cannot read manifest {path}: {exc}") from exc
+
+    permissions: set[str] = set()
+    for element in root.iter():
+        if not isinstance(element.tag, str):
+            continue
+        tag = element.tag.rsplit("}", 1)[-1]
+        if tag not in PERMISSION_TAGS:
+            continue
+        name = element.get(f"{{{ANDROID_NS}}}name") or element.get("name")
+        if name:
+            permissions.add(name.strip())
+    return permissions
+
+
+def find_forbidden_permissions(manifests: list[Path]) -> list[tuple[Path, str]]:
+    violations: list[tuple[Path, str]] = []
+    for path in manifests:
+        for permission in sorted(collect_permissions(path) & BANNED_PERMISSIONS):
+            violations.append((path, permission))
+    return violations
+
+
+def resolve_manifests(positional: list[Path], flagged: list[Path]) -> list[Path]:
+    paths = [*positional, *flagged]
+    return paths or [DEFAULT_MANIFEST]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Fail if an Android manifest requests network permissions "
+            "(INTERNET, network/wifi state, download notifications)."
+        )
+    )
+    parser.add_argument(
+        "manifests",
+        nargs="*",
+        type=Path,
+        metavar="MANIFEST",
+        help=f"manifest XML to check (default: {DEFAULT_MANIFEST})",
+    )
+    parser.add_argument(
+        "--manifest",
+        dest="flagged_manifests",
+        action="append",
+        type=Path,
+        default=[],
+        metavar="MANIFEST",
+        help="additional manifest XML to check (repeatable)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    paths = resolve_manifests(args.manifests, args.flagged_manifests)
+    try:
+        violations = find_forbidden_permissions(paths)
+    except ManifestError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if violations:
+        print(
+            "error: forbidden network permission(s) found; "
+            "this keyboard must work fully offline:",
+            file=sys.stderr,
+        )
+        for path, permission in violations:
+            print(f"  {path}: {permission}", file=sys.stderr)
+        print("Remove these <uses-permission> entries from the manifest.", file=sys.stderr)
+        return 1
+
+    print(f"OK: no forbidden network permissions in {len(paths)} manifest(s).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
