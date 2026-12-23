@@ -18,10 +18,10 @@ Upstream sync: this fork now tracks both official `fcitx5-android/fcitx5-android
 
 ## Download
 
-v0.4.2 is the release line for `master` (v0.4.1 is the previous release):
+v0.4.3 is the release line for `master` (v0.4.2 is the previous release):
 
-- **[v0.4.2 — Fcitx5-BibiKeyboard-0.4.2-test-arm64-v8a.apk](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/download/v0.4.2/Fcitx5-BibiKeyboard-0.4.2-test-arm64-v8a.apk)** (arm64-v8a, test-signed)
-- [Release page](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.4.2)
+- **[v0.4.3 — Fcitx5-BibiKeyboard-0.4.3-test-arm64-v8a.apk](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/download/v0.4.3/Fcitx5-BibiKeyboard-0.4.3-test-arm64-v8a.apk)** (arm64-v8a, test-signed)
+- [Release page](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.4.3)
 
 `master` keeps the v0.4.x feature baseline: Fcitx5-android plus the BibiKeyboard voice/AIDL fixes, bundled Qingjian dictionary and offline Pinyin typo correction. The Qingjian-integrated 0.5.x line lives on the [`fcitx5-qingjian`](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/tree/fcitx5-qingjian) branch; see its [English README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README.md) or [简体中文 README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README_ZH.md) for the v0.5.8 release and model documentation.
 
@@ -33,6 +33,7 @@ Only GitHub Releases are maintained for this fork. Use the asset linked above; l
 - Fixed input set and host benchmark: [docs/research/2026-12-23-pinyin-fixed-input-set.md](docs/research/2026-12-23-pinyin-fixed-input-set.md). Typo correction improves Top-1 from 42/66 to 55/66 and Top-5 from 49/66 to 58/66.
 - The bundled `qingjian.dict` remains the zero-weight v0.4.1 asset (SHA-256 `21d33ad0…`); the frequency converter supports an experimental `log` mode, but full weighting regressed the fixed set, so it is not shipped by default. See [docs/qingjian-dictionary.md](docs/qingjian-dictionary.md).
 - Source/merged-manifest and final-APK offline permission gates run in CI; Release notes are bilingual Chinese/English.
+- `versionCode` is derived from `VERSION` (for example 0.4.3 → 1,030,032), so every release build advances it; the formula matches the release planner and F-Droid workflow.
 
 ## BibiKeyboard fork — P2 speech/AIDL hardening + official upstream sync (0.4.0)
 

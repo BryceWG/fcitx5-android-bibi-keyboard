@@ -33,11 +33,12 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
 
         super.apply(target)
 
+        val appVersionName = target.buildVersionName
         target.extensions.configure<ApplicationExtension> {
             defaultConfig {
                 targetSdk = Versions.targetSdk
-                versionCode = Versions.calculateVersionCode()
-                versionName = target.buildVersionName
+                versionCode = Versions.calculateVersionCode(appVersionName)
+                versionName = appVersionName
             }
             buildTypes {
                 release {

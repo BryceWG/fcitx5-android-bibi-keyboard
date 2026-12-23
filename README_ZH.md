@@ -20,10 +20,10 @@
 
 ## 下载
 
-`master` 的发布线是 v0.4.2（上一版为 v0.4.1）：
+`master` 的发布线是 v0.4.3（上一版为 v0.4.2）：
 
-- **[v0.4.2 — Fcitx5-BibiKeyboard-0.4.2-test-arm64-v8a.apk](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/download/v0.4.2/Fcitx5-BibiKeyboard-0.4.2-test-arm64-v8a.apk)**（arm64-v8a，测试签名）
-- [发布页](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.4.2)
+- **[v0.4.3 — Fcitx5-BibiKeyboard-0.4.3-test-arm64-v8a.apk](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/download/v0.4.3/Fcitx5-BibiKeyboard-0.4.3-test-arm64-v8a.apk)**（arm64-v8a，测试签名）
+- [发布页](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/releases/tag/v0.4.3)
 
 `master` 保留 v0.4.x 功能基线：Fcitx5-android 加 BibiKeyboard 语音/AIDL 修复、随包青简词库与离线拼音错音纠错。融入青简本地引擎与模型的 0.5.x 系列在 [`fcitx5-qingjian`](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/tree/fcitx5-qingjian) 分支；v0.5.8 下载与模型说明见该分支的 [English README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README.md) / [简体中文 README](https://github.com/Iksutuy/fcitx5-android-bibi-keyboard/blob/fcitx5-qingjian/README_ZH.md)。
 
@@ -35,6 +35,7 @@
 - 固定输入集与宿主评测：[docs/research/2026-12-23-pinyin-fixed-input-set.md](docs/research/2026-12-23-pinyin-fixed-input-set.md)。错音纠错将 Top-1 从 42/66 提升到 55/66，Top-5 从 49/66 提升到 58/66。
 - 随包 `qingjian.dict` 仍为 v0.4.1 的 zero 权重资产（SHA-256 `21d33ad0…`）；转换脚本支持实验性 `log` 权重，但全量加权在固定集上退化，因此不默认随包。详见 [docs/qingjian-dictionary.md](docs/qingjian-dictionary.md)。
 - CI 在源码清单、合并清单与最终 APK 上检查离线权限；Release 说明中英双语。
+- `versionCode` 随 `VERSION` 自动推导（例如 0.4.3 → 1,030,032），每次发布构建都会推进；公式与发布规划器、F-Droid 工作流一致。
 
 ## BibiKeyboard 分支 — P2 语音/AIDL 加固（0.3.0）
 

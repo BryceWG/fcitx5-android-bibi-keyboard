@@ -68,6 +68,9 @@ jobs:
       - name: Validate pinyin fixed-set benchmark
         run: python3 scripts/test_pinyin_benchmark.py
 
+      - name: Validate Gradle version code logic
+        run: ./gradlew -p build-logic :convention:test --no-daemon --console=plain
+
       - name: Check Android manifests have no network permissions
         run: |
           mapfile -t manifests < <(

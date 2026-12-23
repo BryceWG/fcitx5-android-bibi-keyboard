@@ -117,6 +117,7 @@ def version_code(version: str) -> int:
     0.1.z -> 100000 + z (keeps existing 0.1.3 -> 100003 and 0.1.4 -> 100004),
     0.y.z (y >= 1) -> 100000 + (y - 1) * 1000 + z, and
     1.y.z -> 1000000 + y * 1000 + z. Monotonic for all 0.y.z with y >= 1.
+    Keep in sync with Versions.kt in build-logic (which appends *10 + abiId).
     """
     major, minor, patch = parse_semver(version)
     if major == 0:

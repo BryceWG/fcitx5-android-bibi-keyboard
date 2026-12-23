@@ -29,6 +29,8 @@ class SemverTests(unittest.TestCase):
         self.assertEqual(auto_release.parse_semver("v0.1.4"), (0, 1, 4))
         self.assertEqual(auto_release.version_code("0.1.4"), 100004)
         self.assertEqual(auto_release.version_code("0.2.0"), 101000)
+        self.assertEqual(auto_release.version_code("0.4.2"), 103002)
+        self.assertEqual(auto_release.version_code("0.4.3"), 103003)
         self.assertEqual(auto_release.version_code("1.0.0"), 1000000)
         with self.assertRaises(ValueError):
             auto_release.parse_semver("0.1")

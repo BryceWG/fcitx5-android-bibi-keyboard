@@ -27,13 +27,16 @@ class NativeAppConventionPlugin : NativeBaseConventionPlugin() {
             }
         }
 
+        val appVersionName = target.buildVersionName
         target.extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { variant ->
-                // different version code based on abi
+                // different version code based on abi; base advances with VERSION
                 variant.outputs.forEach { output ->
                     val abi = output.filters.find { it.filterType == FilterType.ABI }
                     if (abi != null) {
-                        output.versionCode.set(Versions.calculateVersionCode(abi.identifier))
+                        output.versionCode.set(
+                            Versions.calculateVersionCode(appVersionName, abi.identifier)
+                        )
                     }
                 }
             }

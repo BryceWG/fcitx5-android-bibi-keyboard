@@ -4,6 +4,7 @@
  */
 
 import org.gradle.api.JavaVersion
+import kotlin.math.max
 
 object Versions {
 
@@ -16,14 +17,36 @@ object Versions {
     const val defaultNDK = "28.0.13004108"
     const val defaultBuildTools = "36.1.0"
 
-    // NOTE: increase this value to bump version code
-    const val baseVersionCode = 11
+    // Fallback used only when no semantic version is available.
     const val baseVersionName = "0.1.3"
 
     val supportedABIs = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     const val fallbackABI = "arm64-v8a"
 
-    fun calculateVersionCode(abi: String = fallbackABI): Int {
+    private val semver = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:$|[.-])""")
+
+    /**
+     * Monotonic Android versionCode, independent of the ABI suffix.
+     *
+     * Matches scripts/auto_release.py::version_code so release metadata and
+     * Gradle agree: 0.y.z -> 100000 + (y - 1) * 1000 + z, and
+     * 1.y.z -> 1000000 + y * 1000 + z. Every release therefore advances the
+     * versionCode as soon as VERSION is bumped by the release workflow.
+     */
+    fun versionCode(versionName: String): Int {
+        val match = semver.find(versionName.trim()) ?: return versionCode(baseVersionName)
+        val (major, minor, patch) = match.destructured
+        val majorCode = major.toInt()
+        val minorCode = minor.toInt()
+        val patchCode = patch.toInt()
+        return if (majorCode == 0) {
+            100_000 + max(minorCode - 1, 0) * 1_000 + patchCode
+        } else {
+            majorCode * 1_000_000 + minorCode * 1_000 + patchCode
+        }
+    }
+
+    fun calculateVersionCode(versionName: String, abi: String = fallbackABI): Int {
         val abiId = when (abi) {
             "armeabi-v7a" -> 1
             "arm64-v8a" -> 2
@@ -31,6 +54,6 @@ object Versions {
             "x86_64" -> 4
             else -> 0
         }
-        return baseVersionCode * 10 + abiId
+        return versionCode(versionName) * 10 + abiId
     }
 }
