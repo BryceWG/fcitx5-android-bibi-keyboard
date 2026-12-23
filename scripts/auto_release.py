@@ -18,6 +18,11 @@ The script is intentionally dependency-free and is shared by both the
 BibiKeyboard fork and the SyncClipboard plugin. CI runs it on every push to
 master; a conventional commit in a merged PR advances the version and creates
 a tag/release, while docs/CI-only changes leave the version untouched.
+
+release-config.json can pin the planner to a maintenance line:
+  - `versionLine` (e.g. "0.4") restricts release tags and commit history to
+    that major.minor line; VERSION's newest commit starts the line's history;
+  - `bumpCeiling` ("patch" / "minor" / "major") caps the computed bump.
 """
 
 from __future__ import annotations
@@ -173,16 +178,51 @@ def merged_release_tags(prefix: str = "v") -> list[str]:
     return tags
 
 
-def latest_release_tag(prefix: str = "v") -> str | None:
+def _version_line(version: str) -> str:
+    major, minor, _patch = parse_semver(version)
+    return f"{major}.{minor}"
+
+
+def latest_release_tag(prefix: str = "v", version_line: str | None = None) -> str | None:
     tags = merged_release_tags(prefix)
+    if version_line:
+        wanted = version_line.strip().lstrip("vV")
+        tags = [tag for tag in tags if _version_line(tag[len(prefix):]) == wanted]
     if not tags:
         return None
     return max(tags, key=lambda t: parse_semver(t[len(prefix):]))
 
 
-def nearest_tag() -> str | None:
-    out = run_git("describe", "--tags", "--abbrev=0", check=False)
+def nearest_tag(prefix: str = "v", version_line: str | None = None) -> str | None:
+    args = ["describe", "--tags", "--abbrev=0"]
+    if version_line:
+        wanted = version_line.strip().lstrip("vV")
+        args.extend(["--match", f"{prefix}{wanted}.*"])
+    out = run_git(*args, check=False)
     return out.strip() or None
+
+
+def version_commit_baseline(version_file: str) -> str | None:
+    """Return the newest commit that touched VERSION for a release line.
+
+    A rollback (or any manual VERSION reset) is the start of the current
+    release line, so commits that predate it must not be counted again.
+    """
+    out = run_git("log", "-1", "--format=%H", "--", version_file, check=False)
+    return out.strip() or None
+
+
+BUMP_CEILINGS = {"patch": 1, "minor": 2, "major": 3}
+
+
+def bump_ceiling_for(config: dict) -> int | None:
+    value = config.get("bumpCeiling")
+    if value is None:
+        return 1 if config.get("versionLine") else None
+    key = str(value).strip().lower()
+    if key not in BUMP_CEILINGS:
+        raise SystemExit(f"invalid bumpCeiling in {CONFIG_FILE}: {value!r}")
+    return BUMP_CEILINGS[key]
 
 
 def commits_since(base_tag: str | None) -> list[dict]:
@@ -293,21 +333,34 @@ def plan(config: dict, date: str) -> dict | None:
     if current and not SEMVER_RE.match(current):
         raise SystemExit(f"invalid {config['versionFile']} contents: {current!r}")
     prefix = config.get("tagPrefix", "v")
+    version_line = config.get("versionLine")
     repo = config["repository"]
-    release_tag = latest_release_tag(prefix)
+    release_tag = latest_release_tag(prefix, version_line)
     if release_tag:
         base_tag = release_tag
         base_version = release_tag[len(prefix):]
-        commits = commits_since(base_tag)
+        if version_line:
+            commit_base = version_commit_baseline(config["versionFile"])
+            commit_since = commit_base or base_tag
+        else:
+            commit_since = base_tag
+        commits = commits_since(commit_since)
         bump = compute_bump(commits)
         if bump == 0:
-            print(f"no release: no feat/fix/breaking commits since {base_tag}")
+            print(f"no release: no feat/fix/breaking commits since {commit_since}")
             return None
+        ceiling = bump_ceiling_for(config)
+        if ceiling is not None:
+            bump = min(bump, ceiling)
+        if version_line:
+            wanted = version_line.strip().lstrip("vV")
+            while bump > 1 and _version_line(apply_bump(base_version, bump)) != wanted:
+                bump -= 1
         computed = apply_bump(base_version, bump)
         new_version = current if current and parse_semver(current) > parse_semver(computed) else computed
         reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
     else:
-        base_tag = nearest_tag()
+        base_tag = nearest_tag(prefix, version_line)
         commits = commits_since(base_tag)
         bump = compute_bump(commits)
         if bump == 0:
