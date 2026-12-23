@@ -21,8 +21,25 @@ a tag/release, while docs/CI-only changes leave the version untouched.
 
 release-config.json can pin the planner to a maintenance line:
   - `versionLine` (e.g. "0.4") restricts release tags and commit history to
-    that major.minor line; VERSION's newest commit starts the line's history;
+    that major.minor line; the commit that introduced the line starts its
+    history (same-line release bumps are not line boundaries);
   - `bumpCeiling` ("patch" / "minor" / "major") caps the computed bump.
+
+Release notes and changelog sections are bilingual (English + Chinese). Every
+commit included in a release must carry a `ZH: 中文说明` line in its body
+(continuation lines must be indented); the English description comes from the
+conventional commit subject. Missing translations fail planning instead of
+producing incomplete bilingual notes.
+
+When a same-line release commit exists but its tag is missing, planning either
+reuses the tracked release notes (tag-only recovery) or, if commits landed
+after the release commit, releases those pending commits as the next patch.
+Already released history is never re-validated for `ZH:` translations.
+
+`--manual-release-version VERSION` validates a manual re-release: the requested
+version must match VERSION, tag `vVERSION` must already exist and point at the
+checked-out HEAD. It publishes that tag's existing notes without creating
+commits, moving tags, or force-pushing anything.
 """
 
 from __future__ import annotations
@@ -41,19 +58,31 @@ CONFIG_FILE = "release-config.json"
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 CONVENTIONAL_RE = re.compile(r"^([A-Za-z]+)(?:\(([^)]*)\))?(!)?:\s*(.+)$")
 
-# type -> heading in changelog/release notes
+# type -> bilingual heading in changelog/release notes
 TYPE_GROUPS = [
-    ("feat", "Added"),
-    ("fix", "Fixed"),
-    ("perf", "Performance"),
-    ("refactor", "Changed"),
-    ("docs", "Documentation"),
-    ("build", "Build"),
-    ("ci", "CI"),
-    ("test", "Tests"),
-    ("chore", "Maintenance"),
+    ("feat", "Added / 新增"),
+    ("fix", "Fixed / 修复"),
+    ("perf", "Performance / 性能"),
+    ("refactor", "Changed / 变更"),
+    ("docs", "Documentation / 文档"),
+    ("build", "Build / 构建"),
+    ("ci", "CI / 持续集成"),
+    ("test", "Tests / 测试"),
+    ("chore", "Maintenance / 维护"),
 ]
-OTHER_HEADING = "Other"
+OTHER_HEADING = "Other / 其他"
+ZH_RE = re.compile(r"^\s*ZH\s*[:：]\s*(.*)$")
+# Git trailers that end a bare `ZH:` block; ordinary lines such as `Note:` are
+# Chinese continuation text, not trailers.
+TRAILER_RE = re.compile(
+    r"^(?:BREAKING[ -]CHANGE|Co-authored-by|Signed-off-by|Reviewed-by|"
+    r"Acked-by|Tested-by|Reported-by|Refs|Change-Id):\s",
+    re.IGNORECASE,
+)
+
+
+class MissingTranslationError(RuntimeError):
+    """Raised when a commit lacks the Chinese ZH: translation line."""
 
 
 def load_config() -> dict:
@@ -93,6 +122,21 @@ def version_code(version: str) -> int:
     if major == 0:
         return 100000 + max(minor - 1, 0) * 1000 + patch
     return major * 1_000_000 + minor * 1000 + patch
+
+
+def _resolve_commit(rev: str) -> str | None:
+    out = run_git("rev-parse", "--verify", f"{rev}^{{commit}}", check=False)
+    return out.strip() or None
+
+
+def _is_ancestor(ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
 
 
 def parse_commits(raw: str) -> list[dict]:
@@ -202,25 +246,66 @@ def nearest_tag(prefix: str = "v", version_line: str | None = None) -> str | Non
     return out.strip() or None
 
 
-def version_commit_baseline(version_file: str) -> str | None:
-    """Return the commit that introduced the current release line.
+def _version_changes(version_file: str) -> list[dict]:
+    """Return first-parent commits that actually changed VERSION, newest first.
 
-    Walk the first-parent VERSION history and pick the newest commit whose
-    normalized VERSION differs from its first parent. A rollback to 0.4.0
-    after 0.5.x history is such a change; a whitespace-only edit is not, so
-    it cannot truncate earlier commits from the release notes.
+    Whitespace-only edits and identical values are skipped. Each entry carries
+    the commit hash, subject, normalized current VERSION and parent VERSION.
     """
     out = run_git(
-        "log", "--first-parent", "--format=%H", "--", version_file, check=False
+        "log",
+        "--first-parent",
+        "--format=%H%x1f%s",
+        "--",
+        version_file,
+        check=False,
     )
-    for commit in out.splitlines():
+    changes: list[dict] = []
+    for line in out.splitlines():
+        commit, _sep, subject = line.partition("\x1f")
         commit = commit.strip()
         if not commit:
             continue
         current = run_git("show", f"{commit}:{version_file}", check=False).strip()
         parent = run_git("show", f"{commit}^1:{version_file}", check=False).strip()
-        if current != parent:
-            return commit
+        if current == parent:
+            continue
+        changes.append(
+            {
+                "hash": commit,
+                "subject": subject.strip(),
+                "version": current,
+                "parent_version": parent,
+            }
+        )
+    return changes
+
+
+def version_commit_baseline(version_file: str) -> str | None:
+    """Return the commit that introduced the current release line.
+
+    Walk the first-parent VERSION history and pick the newest commit that
+    established the line: a line change (including a rollback such as 0.5.1 ->
+    0.4.0), a same-line downgrade, or the commit that introduced VERSION.
+    Same-line version advances (release commits or hand bumps such as 0.4.0 ->
+    0.4.1) are not line boundaries, so they cannot hide pending commits. A
+    whitespace-only edit is not a change either.
+    """
+    for change in _version_changes(version_file):
+        current = change["version"]
+        parent = change["parent_version"]
+        if not current or not parent:
+            return change["hash"]
+        try:
+            current_version = parse_semver(current)
+            parent_version = parse_semver(parent)
+        except ValueError:
+            return change["hash"]
+        if (
+            _version_line(current) != _version_line(parent)
+            or current_version < parent_version
+        ):
+            return change["hash"]
     return None
 
 
@@ -249,7 +334,61 @@ def strip_prefix(subject: str) -> str:
     return desc or subject.strip()
 
 
+def extract_zh(body: str) -> str | None:
+    """Extract the Chinese `ZH: ...` line(s) from a commit body.
+
+    A body may contain several ZH lines and indented continuation lines; all
+    pieces are joined with a single space into one line for the release notes.
+    """
+    lines = (body or "").splitlines()
+    parts: list[str] = []
+    index = 0
+    while index < len(lines):
+        match = ZH_RE.match(lines[index])
+        if not match:
+            index += 1
+            continue
+        chunk = [match.group(1).strip()]
+        index += 1
+        bare_marker = not chunk[0]
+        while index < len(lines):
+            line = lines[index]
+            if not line.strip() or ZH_RE.match(line) or TRAILER_RE.match(line):
+                break
+            if not bare_marker and line[0] not in (" ", "\t"):
+                break
+            chunk.append(line.strip())
+            index += 1
+        text = " ".join(piece for piece in chunk if piece).strip()
+        if text:
+            parts.append(text)
+    return " ".join(parts) if parts else None
+
+
+def require_translations(commits: list[dict]) -> None:
+    missing: list[dict] = []
+    seen_hash: set[str] = set()
+    for commit in commits:
+        subject = commit["subject"].strip()
+        if is_release_commit(subject) or commit["hash"] in seen_hash:
+            continue
+        seen_hash.add(commit["hash"])
+        if not extract_zh(commit.get("body", "")):
+            missing.append(commit)
+    if missing:
+        details = "\n".join(
+            f"  - {commit['hash'][:7]} {commit['subject']}" for commit in missing
+        )
+        raise MissingTranslationError(
+            "missing ZH: translation in commit body for:\n"
+            f"{details}\n"
+            "Add a 'ZH: 中文说明' line to each commit message body "
+            "(continuation lines must be indented)."
+        )
+
+
 def group_commits(commits: list[dict], repo: str) -> list[tuple[str, list[str]]]:
+    require_translations(commits)
     grouped: dict[str, list[str]] = {heading: [] for _, heading in TYPE_GROUPS}
     grouped[OTHER_HEADING] = []
     seen_hash: set[str] = set()
@@ -263,8 +402,9 @@ def group_commits(commits: list[dict], repo: str) -> list[tuple[str, list[str]]]
         ctype, _scope, _bang, _desc = commit_type(subject)
         heading = dict(TYPE_GROUPS).get(ctype or "", OTHER_HEADING)
         short = commit["hash"][:7]
+        zh = extract_zh(commit.get("body", "")) or ""
         line = f"- {strip_prefix(subject)} ([{short}](https://github.com/{repo}/commit/{commit['hash']}))"
-        grouped[heading].append(line)
+        grouped[heading].append(f"{line}\n  - 中文：{zh}")
     order = [heading for _, heading in TYPE_GROUPS] + [OTHER_HEADING]
     return [(heading, grouped[heading]) for heading in order if grouped[heading]]
 
@@ -277,7 +417,10 @@ def render_release_notes(
 ) -> str:
     lines = [f"# v{version} — {date}", "", f"Repository: [{repo}](https://github.com/{repo})", ""]
     if not groups:
-        lines.append("No user-facing changes were recorded for this release.")
+        lines.append(
+            "No user-facing changes were recorded for this release. / "
+            "本次发布未记录面向用户的变更。"
+        )
         lines.append("")
     for heading, items in groups:
         lines.append(f"## {heading}")
@@ -289,7 +432,7 @@ def render_release_notes(
 def render_changelog_section(version: str, date: str, groups: list[tuple[str, list[str]]]) -> str:
     lines = [f"## [{version}] - {date}", ""]
     if not groups:
-        lines.append("- No user-facing changes.")
+        lines.append("- No user-facing changes. / 无面向用户的变更。")
         lines.append("")
     for heading, items in groups:
         lines.append(f"### {heading}")
@@ -359,34 +502,174 @@ def plan(config: dict, date: str) -> dict | None:
             )
 
     release_tag = latest_release_tag(prefix, version_line)
+    preserve_notes_path: Path | None = None
     if version_line:
-        commit_since = version_commit_baseline(config["versionFile"])
-        if not commit_since:
+        baseline = version_commit_baseline(config["versionFile"])
+        if not baseline:
             raise SystemExit(
                 f"cannot determine the commit that introduced versionLine {version_line!r}"
             )
-        commits = commits_since(commit_since)
+        effective_base = baseline
+        if release_tag:
+            tag_commit = _resolve_commit(f"refs/tags/{release_tag}")
+            if tag_commit:
+                if tag_commit == baseline:
+                    effective_base = tag_commit
+                elif _is_ancestor(tag_commit, baseline):
+                    # A line reset (for example a rollback) landed after the
+                    # tag: start at that reset instead of pulling pre-reset
+                    # history into the release notes.
+                    effective_base = baseline
+                else:
+                    effective_base = tag_commit
+
+        version_changes = _version_changes(config["versionFile"])
+        last_change = version_changes[0] if version_changes else None
+        pending_after_release = False
+        current_ahead = bool(
+            current
+            and (
+                not release_tag
+                or parse_semver(current) > parse_semver(release_tag[len(prefix):])
+            )
+        )
+        if (
+            last_change
+            and last_change["hash"] != effective_base
+            and current_ahead
+        ):
+            same_line_advance = False
+            try:
+                if last_change["parent_version"]:
+                    same_line_advance = (
+                        _version_line(last_change["version"])
+                        == _version_line(last_change["parent_version"])
+                        and parse_semver(last_change["version"])
+                        > parse_semver(last_change["parent_version"])
+                    )
+            except ValueError:
+                same_line_advance = False
+            if (
+                same_line_advance
+                and _version_line(last_change["version"]) == wanted
+            ):
+                previous_base = effective_base
+                if len(version_changes) > 1:
+                    previous_change = version_changes[1]["hash"]
+                    if (
+                        previous_change != effective_base
+                        and _is_ancestor(effective_base, previous_change)
+                    ):
+                        previous_base = previous_change
+                if is_release_commit(last_change["subject"]):
+                    after = commits_since(last_change["hash"])
+                    if after:
+                        # New work landed after a release commit whose tag
+                        # never made it out: release that work as the next
+                        # version instead of re-validating released history.
+                        effective_base = last_change["hash"]
+                        pending_after_release = True
+                    else:
+                        notes_candidate = (
+                            ROOT
+                            / config.get("releasesDir", "docs/releases")
+                            / f"v{current}.md"
+                        )
+                        if notes_candidate.is_file():
+                            # Tag push failed after the release commit: reuse
+                            # the tracked notes instead of regenerating them
+                            # from older commits that predate bilingual notes.
+                            preserve_notes_path = notes_candidate
+                        else:
+                            effective_base = previous_base
+                else:
+                    # Manual VERSION bump: only pending commits after the
+                    # previous version boundary belong to this release.
+                    effective_base = previous_base
+
+        commits = commits_since(effective_base)
+        # A hand VERSION bump (chore) is release housekeeping, not a
+        # user-facing entry and not something that needs a ZH: line.
+        housekeeping_hashes = {
+            change["hash"]
+            for change in version_changes
+            if commit_type(change["subject"])[0] == "chore"
+        }
+        commits = [c for c in commits if c["hash"] not in housekeeping_hashes]
         bump = compute_bump(commits)
-        if bump == 0:
-            print(f"no release: no feat/fix/breaking commits since {commit_since}")
-            return None
         ceiling = bump_ceiling_for(config)
         if ceiling is not None:
             bump = min(bump, ceiling)
-        if release_tag:
+
+        if preserve_notes_path is not None:
+            base_tag = release_tag
+            commits = []
+            new_version = current
+            bump = 0
+            reason = (
+                f"preserve existing release notes for untagged "
+                f"{config['versionFile']} {current}"
+            )
+        elif release_tag:
             base_tag = release_tag
             base_version = release_tag[len(prefix):]
-            while bump > 1 and _version_line(apply_bump(base_version, bump)) != wanted:
-                bump -= 1
-            computed = apply_bump(base_version, bump)
-            new_version = max(current, computed, key=parse_semver)
-            reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
+            if pending_after_release:
+                if bump == 0:
+                    print(
+                        f"no release: no feat/fix/breaking commits after "
+                        f"untagged release commit for {current}"
+                    )
+                    return None
+                while (
+                    bump > 1
+                    and _version_line(apply_bump(current, bump)) != wanted
+                ):
+                    bump -= 1
+                new_version = apply_bump(current, bump)
+                reason = (
+                    f"{config['versionFile']} {current} + "
+                    f"{['none', 'patch', 'minor', 'major'][bump]} after "
+                    f"untagged release commit (base {base_tag})"
+                )
+            elif current and parse_semver(current) > parse_semver(base_version):
+                # VERSION is already ahead of the latest tag: a release
+                # commit exists but its tag push failed, or VERSION was bumped
+                # by hand. Publish pending commits under that version instead
+                # of dropping them because the baseline moved.
+                if not commits:
+                    print(
+                        f"no release: {config['versionFile']} {current} is ahead of "
+                        f"{base_tag} but there are no commits to publish"
+                    )
+                    return None
+                new_version = current
+                bump = bump or 1
+                reason = (
+                    f"pending {config['versionFile']} {current} ahead of "
+                    f"{base_tag} (untagged release)"
+                )
+            else:
+                if bump == 0:
+                    print(
+                        f"no release: no feat/fix/breaking commits since {effective_base}"
+                    )
+                    return None
+                while bump > 1 and _version_line(apply_bump(base_version, bump)) != wanted:
+                    bump -= 1
+                computed = apply_bump(base_version, bump)
+                new_version = max(current, computed, key=parse_semver)
+                reason = f"{base_tag} + {['none', 'patch', 'minor', 'major'][bump]}"
         else:
             base_tag = None
             # A release line with no prior tag starts at the current VERSION;
             # do not scan unrelated history from other lines.
+            if bump == 0:
+                print(
+                    f"no release: no feat/fix/breaking commits since {effective_base}"
+                )
+                return None
             new_version = current
-            reason = f"first release on {version_line} line (base {commit_since})"
+            reason = f"first release on {version_line} line (base {effective_base})"
         if _version_line(new_version) != wanted:
             raise SystemExit(
                 f"planned version {new_version} is outside versionLine {version_line!r}; "
@@ -418,10 +701,20 @@ def plan(config: dict, date: str) -> dict | None:
         reason = f"first release (base {base_tag or 'none'})"
 
     release_version = new_version
-    groups = group_commits(commits, repo)
-    notes = render_release_notes(release_version, date, groups, repo)
-    section = render_changelog_section(release_version, date, groups)
-    return {
+    if preserve_notes_path is not None:
+        groups: list[tuple[str, list[str]]] = []
+        notes = preserve_notes_path.read_text(encoding="utf-8")
+        section = ""
+    else:
+        try:
+            groups = group_commits(commits, repo)
+        except MissingTranslationError as exc:
+            raise SystemExit(
+                f"cannot plan release {prefix}{release_version}: {exc}"
+            ) from exc
+        notes = render_release_notes(release_version, date, groups, repo)
+        section = render_changelog_section(release_version, date, groups)
+    result = {
         "version": release_version,
         "tag": prefix + release_version,
         "date": date,
@@ -434,9 +727,14 @@ def plan(config: dict, date: str) -> dict | None:
         "commits": commits,
         "repo": repo,
     }
+    if preserve_notes_path is not None:
+        result["preserve_existing"] = True
+    return result
 
 
 def apply_plan(config: dict, result: dict) -> None:
+    if result.get("preserve_existing"):
+        return
     root = ROOT
     (root / config["versionFile"]).write_text(result["version"] + "\n", encoding="utf-8")
 
@@ -462,12 +760,94 @@ def apply_plan(config: dict, result: dict) -> None:
         )
 
 
+def verify_manual_release(config: dict, requested: str) -> dict:
+    """Validate a manual re-release without moving tags or committing.
+
+    A manual re-release may only rebuild an existing release from its tagged
+    commit: VERSION must match the requested version and tag `vVERSION` must
+    already exist and point at HEAD. This prevents attaching HEAD artifacts to
+    an old tag or force-overwriting tags.
+    """
+    version = requested.strip().lstrip("vV")
+    try:
+        parse_semver(version)
+    except ValueError as exc:
+        raise SystemExit(f"invalid manual release version: {requested!r}") from exc
+    prefix = config.get("tagPrefix", "v")
+    version_line = config.get("versionLine")
+    if version_line:
+        wanted = version_line.strip().lstrip("vV")
+        if _version_line(version) != wanted:
+            raise SystemExit(
+                f"manual release version {version} is outside versionLine {version_line!r}"
+            )
+    current = read_version(ROOT / config["versionFile"])
+    if current != version:
+        raise SystemExit(
+            f"manual re-release {version} does not match {config['versionFile']} "
+            f"{current!r}; check out the release commit/tag instead of building "
+            "the current HEAD"
+        )
+    tag = prefix + version
+    tag_commit = _resolve_commit(f"refs/tags/{tag}")
+    if not tag_commit:
+        raise SystemExit(
+            f"manual re-release requires an existing tag {tag}; "
+            "refusing to create it from HEAD"
+        )
+    head = run_git("rev-parse", "HEAD")
+    if tag_commit != head:
+        raise SystemExit(
+            f"manual re-release must build from tag {tag} ({tag_commit[:7]}); "
+            f"checked-out HEAD is {head[:7]}"
+        )
+    notes_path = ROOT / config.get("releasesDir", "docs/releases") / f"v{version}.md"
+    notes = notes_path.read_text(encoding="utf-8") if notes_path.is_file() else ""
+    return {
+        "version": version,
+        "tag": tag,
+        "date": _dt.date.today().isoformat(),
+        "base_tag": tag,
+        "bump": "manual",
+        "mode": "manual",
+        "reason": f"manual re-release of tag {tag}",
+        "groups": [],
+        "notes": notes,
+        "section": "",
+        "commits": [],
+        "repo": config["repository"],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print the plan without writing files")
+    parser.add_argument(
+        "--manual-release-version",
+        metavar="VERSION",
+        help=(
+            "re-release an existing tag from the checked-out tagged commit; "
+            "requires VERSION and tag vVERSION to match HEAD"
+        ),
+    )
     args = parser.parse_args(argv)
 
     config = load_config()
+    if args.manual_release_version:
+        result = verify_manual_release(config, args.manual_release_version)
+        print(f"manual re-release {result['tag']} ({result['reason']})")
+        if args.dry_run:
+            print(result["notes"])
+            return 0
+        set_github_output(
+            released="true",
+            version=result["version"],
+            tag=result["tag"],
+            bump="manual",
+            mode="manual",
+        )
+        return 0
+
     date = _dt.date.today().isoformat()
     result = plan(config, date)
     if result is None:
@@ -488,6 +868,7 @@ def main(argv: list[str] | None = None) -> int:
         version=result["version"],
         tag=result["tag"],
         bump=result["bump"],
+        mode="auto",
     )
     return 0
 

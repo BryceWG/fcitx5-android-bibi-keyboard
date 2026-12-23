@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Existing version to re-release (for example 0.2.0); leave empty for normal auto bump"
+        description: "Existing version to re-release from its checked-out tag (must match VERSION and HEAD; for example 0.4.2); leave empty for normal auto bump"
         required: false
 
 permissions:
@@ -54,15 +54,30 @@ jobs:
         id: plan
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           if [ -n "$RELEASE_VERSION" ]; then
-            echo "Re-releasing existing version $RELEASE_VERSION"
-            echo "released=true" >> "$GITHUB_OUTPUT"
-            echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
-            echo "tag=v$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
-            echo "bump=manual" >> "$GITHUB_OUTPUT"
+            # Safe manual re-release: the script requires VERSION, tag
+            # v$RELEASE_VERSION, and the checked-out HEAD to agree, so the
+            # artifact is always built from the existing tag and the tag is
+            # never moved.
+            python3 scripts/auto_release.py --manual-release-version "$RELEASE_VERSION"
           else
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/master" ]; then
+              echo "Automatic releases must run on refs/heads/master; dispatch on the release tag and pass release_version for a manual re-release." >&2
+              exit 1
+            fi
             python3 scripts/auto_release.py
+          fi
+
+      - name: Verify release notes file
+        if: steps.plan.outputs.released == 'true'
+        run: |
+          NOTES="docs/releases/v${{ steps.plan.outputs.version }}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "Missing release notes $NOTES; release notes must be tracked in the release commit." >&2
+            exit 1
           fi
 
       - name: Build signed release APK
@@ -86,8 +101,13 @@ jobs:
           fi
           cp "$APK" "dist-release/Fcitx5-BibiKeyboard-${{ steps.plan.outputs.version }}-test-arm64-v8a.apk"
 
-      - name: Commit release metadata
+      - name: Check release APK permissions
         if: steps.plan.outputs.released == 'true'
+        run: |
+          python3 scripts/check_apk_permissions.py dist-release/*.apk
+
+      - name: Commit release metadata
+        if: steps.plan.outputs.released == 'true' && steps.plan.outputs.mode != 'manual'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -99,20 +119,16 @@ jobs:
           fi
 
       - name: Tag and push
-        if: steps.plan.outputs.released == 'true'
+        if: steps.plan.outputs.released == 'true' && steps.plan.outputs.mode != 'manual'
         run: |
           TAG="${{ steps.plan.outputs.tag }}"
-          git tag -f -a "$TAG" -m "$TAG"
-          git push origin HEAD:master
-          git push --force origin "refs/tags/$TAG"
-
-      - name: Ensure release notes file
-        if: steps.plan.outputs.released == 'true'
-        run: |
-          NOTES="docs/releases/v${{ steps.plan.outputs.version }}.md"
-          if [ ! -f "$NOTES" ]; then
-            printf '# %s\n\nManual release of %s.\n' "${{ steps.plan.outputs.tag }}" "${{ steps.plan.outputs.version }}" > "$NOTES"
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists; refusing to overwrite it." >&2
+            exit 1
           fi
+          git tag -a "$TAG" -m "$TAG"
+          git push origin HEAD:master
+          git push origin "refs/tags/$TAG"
 
       - name: Upload release APK artifact
         if: steps.plan.outputs.released == 'true'
