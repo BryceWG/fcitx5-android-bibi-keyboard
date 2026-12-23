@@ -22,7 +22,8 @@ _spec.loader.exec_module(checker)
 def manifest(*permissions: str, extra: str = "") -> str:
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android"',
+        '    xmlns:tools="http://schemas.android.com/tools">',
     ]
     for permission in permissions:
         lines.append(f'    <uses-permission android:name="{permission}" />')
@@ -68,6 +69,19 @@ class CollectPermissionsTests(ManifestTestCase):
             {"android.permission.ACCESS_NETWORK_STATE"},
         )
 
+    def test_reads_uses_permission_sdk_m_entries(self):
+        content = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <uses-permission-sdk-m android:name="android.permission.INTERNET" />\n'
+            "</manifest>\n"
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(
+            checker.collect_permissions(path),
+            {"android.permission.INTERNET"},
+        )
+
     def test_ignores_permissions_inside_xml_comments(self):
         content = manifest(
             "android.permission.VIBRATE",
@@ -78,6 +92,75 @@ class CollectPermissionsTests(ManifestTestCase):
         )
         path = self.write("AndroidManifest.xml", content)
         self.assertEqual(checker.collect_permissions(path), {"android.permission.VIBRATE"})
+
+    def test_tools_node_remove_declarations_are_not_requests(self):
+        content = manifest(
+            "android.permission.VIBRATE",
+            extra=(
+                "    <uses-permission "
+                'android:name="android.permission.INTERNET" tools:node="remove" />'
+            ),
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(checker.collect_permissions(path), {"android.permission.VIBRATE"})
+
+    def test_tools_node_remove_with_surrounding_whitespace_is_not_a_request(self):
+        content = manifest(
+            extra=(
+                "    <uses-permission "
+                'android:name="android.permission.INTERNET" tools:node=" remove " />'
+            ),
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(checker.collect_permissions(path), set())
+
+    def test_tools_node_remove_does_not_hide_a_real_request_in_same_manifest(self):
+        content = manifest(
+            extra=(
+                "    <uses-permission "
+                'android:name="android.permission.INTERNET" tools:node="remove" />\n'
+                '    <uses-permission android:name="android.permission.INTERNET" />'
+            ),
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(checker.collect_permissions(path), {"android.permission.INTERNET"})
+
+    def test_tools_node_replace_still_requests_the_permission(self):
+        content = manifest(
+            extra=(
+                "    <uses-permission "
+                'android:name="android.permission.INTERNET" tools:node="replace" />'
+            ),
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(checker.collect_permissions(path), {"android.permission.INTERNET"})
+
+    def test_custom_xml_namespace_prefixes_are_resolved(self):
+        content = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<manifest xmlns:a="http://schemas.android.com/apk/res/android"\n'
+            '    xmlns:t="http://schemas.android.com/tools">\n'
+            '    <uses-permission a:name="android.permission.INTERNET" t:node="remove" />\n'
+            '    <uses-permission a:name="android.permission.ACCESS_NETWORK_STATE" />\n'
+            "</manifest>\n"
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(
+            checker.collect_permissions(path),
+            {"android.permission.ACCESS_NETWORK_STATE"},
+        )
+
+    def test_remove_attribute_in_a_foreign_namespace_does_not_suppress_request(self):
+        content = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    xmlns:tools="http://example.com/not-android-tools">\n'
+            "    <uses-permission "
+            'android:name="android.permission.INTERNET" tools:node="remove" />\n'
+            "</manifest>\n"
+        )
+        path = self.write("AndroidManifest.xml", content)
+        self.assertEqual(checker.collect_permissions(path), {"android.permission.INTERNET"})
 
 
 class ForbiddenPermissionTests(ManifestTestCase):
@@ -109,23 +192,48 @@ class ForbiddenPermissionTests(ManifestTestCase):
             [(path, "android.permission.ACCESS_NETWORK_STATE")],
         )
 
-    def test_every_network_permission_is_forbidden(self):
-        expected = {
+    def test_required_network_permissions_are_banned(self):
+        required = {
             "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.ACCESS_WIFI_STATE",
             "android.permission.CHANGE_NETWORK_STATE",
             "android.permission.CHANGE_WIFI_STATE",
+            "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+            "android.permission.NEARBY_WIFI_DEVICES",
+            "android.permission.USE_SIP",
+            "android.permission.CONFIGURE_WIFI_DISPLAY",
+            "android.permission.ACCESS_LOCAL_NETWORK",
             "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
         }
-        self.assertTrue(expected.issubset(checker.BANNED_PERMISSIONS))
-        for permission in sorted(expected):
+        self.assertTrue(required.issubset(checker.BANNED_PERMISSIONS))
+
+    def test_every_banned_permission_is_forbidden(self):
+        for permission in sorted(checker.BANNED_PERMISSIONS):
             with self.subTest(permission=permission):
                 path = self.write("AndroidManifest.xml", manifest(permission))
                 self.assertEqual(
                     checker.find_forbidden_permissions([path]),
                     [(path, permission)],
                 )
+
+    def test_remove_in_one_manifest_does_not_mask_another_request(self):
+        removed = self.write(
+            "removed.xml",
+            manifest(
+                extra=(
+                    "    <uses-permission "
+                    'android:name="android.permission.INTERNET" tools:node="remove" />'
+                )
+            ),
+        )
+        requesting = self.write(
+            "requesting.xml", manifest("android.permission.INTERNET")
+        )
+        self.assertEqual(
+            checker.find_forbidden_permissions([removed, requesting]),
+            [(requesting, "android.permission.INTERNET")],
+        )
 
     def test_scans_multiple_manifests(self):
         clean = self.write("clean.xml", manifest("android.permission.VIBRATE"))
@@ -188,6 +296,20 @@ class CliTests(ManifestTestCase):
         self.assertIn("android.permission.INTERNET", result.stderr)
         self.assertIn(str(path), result.stderr)
         self.assertIn("forbidden", result.stderr.lower())
+
+    def test_tools_node_remove_manifest_exits_zero(self):
+        path = self.write(
+            "AndroidManifest.xml",
+            manifest(
+                extra=(
+                    "    <uses-permission "
+                    'android:name="android.permission.INTERNET" tools:node="remove" />'
+                )
+            ),
+        )
+        result = self.run_cli(path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK", result.stdout)
 
     def test_manifest_flag_is_accepted(self):
         path = self.write(

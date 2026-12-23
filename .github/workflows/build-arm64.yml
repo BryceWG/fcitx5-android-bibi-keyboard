@@ -48,9 +48,28 @@ jobs:
 
       - name: Check merged manifests have no network permissions
         run: |
-          python3 scripts/check_android_permissions.py \
-            app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml \
-            app/build/intermediates/merged_manifests/release/processReleaseManifest/arm64-v8a/AndroidManifest.xml
+          mapfile -t manifests < <(
+            find app/build/intermediates \
+              \( -path '*/merged_manifest/release/*' \
+                 -o -path '*/merged_manifests/release/*' \) \
+              -type f -name AndroidManifest.xml | sort
+          )
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "error: no release merged AndroidManifest.xml files found under app/build/intermediates" >&2
+            exit 1
+          fi
+          python3 scripts/check_android_permissions.py "${manifests[@]}"
+
+      - name: Check built APK has no network permissions
+        run: |
+          mapfile -t apks < <(
+            find app/build/outputs/apk/release -type f -name '*.apk' | sort
+          )
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "error: no release APK files found under app/build/outputs/apk/release" >&2
+            exit 1
+          fi
+          python3 scripts/check_apk_permissions.py "${apks[@]}"
 
       - name: Get commit info
         id: commit_info
